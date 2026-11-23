@@ -1,0 +1,66 @@
+# TaskFlow Security Guidelines
+
+Security must be considered at every feature boundary. These guidelines are a baseline for a learning/portfolio application and do not constitute a production security audit.
+
+
+## 1. Secrets and configuration
+- Never hardcode credentials, API keys, JWT secrets, database credentials, or private tokens.
+- Use environment variables for local development and a secure secret manager/environment configuration for deployment.
+- Commit only `.env.example` files containing placeholders.
+- Ensure `.env`, private keys, credentials, and secret-bearing files are ignored by Git.
+- Never expose backend secrets to frontend environment variables or browser code.
+
+## 2. Authentication
+- Hash passwords with a suitable password-hashing algorithm and maintained library; never store plaintext passwords.
+- Use a well-considered authentication/session strategy and document it before implementation.
+- Validate authentication credentials and handle invalid/expired credentials consistently.
+- Protect sensitive account actions.
+- Avoid leaking whether an account exists where it creates unnecessary enumeration risk.
+
+## 3. Authorization
+- Authentication means the user is logged in; authorization means they may perform the requested action. Both must be checked where required.
+- Enforce workspace, project, and resource access on the backend for every protected request.
+- Never rely solely on hidden buttons or frontend route guards.
+- Check ownership/membership and role permissions before reading or modifying protected data.
+- Prevent insecure direct object reference (IDOR) vulnerabilities by checking access to the requested resource.
+- Define and test role permissions explicitly.
+
+## 4. Input validation
+- Validate and normalize request data at the backend boundary.
+- Use schemas for request validation when selected.
+- Validate IDs, strings, enums, dates, pagination, sorting, and file metadata.
+- Reject unexpected fields where appropriate.
+- Never assume TypeScript types validate incoming HTTP data at runtime.
+
+## 5. Web security
+- Configure CORS for known application origins rather than allowing unrestricted origins by default.
+- Use appropriate security headers.
+- Apply rate limiting to sensitive or abuse-prone endpoints, especially authentication.
+- Avoid unsafe HTML rendering and prevent XSS.
+- Use safe database query patterns; do not pass untrusted objects directly into MongoDB query operators.
+- Handle errors without exposing stack traces, secrets, or internal implementation details to clients.
+- Protect against CSRF where the chosen cookie/session architecture requires it.
+- Use HTTPS in deployment.
+
+## 6. File uploads
+- Limit file size and allowed file types.
+- Validate content where practical; do not trust filename or MIME type alone.
+- Store uploads outside the application server filesystem when appropriate.
+- Ensure access to private files follows project/workspace permissions.
+- Avoid exposing untrusted files in unsafe contexts.
+
+## 7. AI features
+- Keep AI provider credentials on the server.
+- Send only the minimum data necessary to the provider.
+- Do not send sensitive personal data unless there is a clear need, appropriate user consent, and a suitable policy.
+- Treat AI output as untrusted input; validate it before use.
+- AI suggestions must not silently perform destructive or permission-sensitive actions.
+- Prevent secrets and system prompts from being exposed in client responses or logs.
+
+## 8. Logging and error handling
+- Do not log passwords, authentication tokens, secrets, or sensitive payloads.
+- Use structured, useful logs without unnecessary personal data.
+- Provide safe client-facing errors and detailed internal diagnostics only in appropriate development/logging environments.
+
+## 9. Security verification
+Security-relevant features must include tests for unauthorized access, invalid input, and cross-workspace/resource access where applicable. Before deployment, review dependencies, configuration, secrets, authentication, authorization, and error handling.

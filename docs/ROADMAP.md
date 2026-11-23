@@ -1,0 +1,109 @@
+# TaskFlow Development Roadmap
+
+This roadmap is an overview. Work proceeds one small task at a time with developer approval. Each phase may be subdivided further before implementation.
+
+**MVP boundary (approved 2026-11-22):** the initial MVP covers **Phases 0–7 + the basic comments functionality from Phase 8 + deployment, README, and demo from Phase 11** (including lightweight pre-deployment security/dependency checks and accessibility checks). Remaining functionality in Phases 8–11 is post-MVP. Details: `docs/PHASE_0_FINAL_DECISIONS.md`.
+
+
+## Phase 0 — Product and planning
+**Complete — 2026-11-22.** Approved decisions recorded in `docs/PHASE_0_FINAL_DECISIONS.md`.
+- Confirm MVP scope and feature priorities
+- Confirm architecture and technology decisions
+- Establish documentation and agent instructions
+- Define initial design direction
+
+## Phase 1 — Project foundation
+- Initialize repository and Git
+- Set up frontend (React, TypeScript, Vite)
+- Configure Tailwind
+- Establish minimal frontend structure and scripts
+- Set up backend (Node.js, Express, TypeScript) in a separate approved step
+- Establish environment configuration and safe `.env.example`
+- Verify development scripts and basic app startup
+- Add only the directories/files needed at each step
+
+## Phase 2 — Backend foundation
+- Backend entry points and app/server separation
+- Configuration/environment validation
+- MongoDB connection
+- Basic health endpoint
+- Central error handling
+- Logging and request handling foundations
+
+## Phase 3 — Authentication and account foundation
+- User model and validation
+- Registration
+- Login
+- Authentication/session strategy
+- Logout behavior
+- Protected routes
+- Authorization foundations
+- Tests and security review
+
+## Phase 4 — Frontend foundation and application shell
+- Design tokens and reusable UI primitives
+- Routing
+- Layouts and navigation
+- Responsive behavior
+- Loading/error/empty states
+- Shared state foundation, including Redux Toolkit only where appropriate
+
+## Phase 5 — Workspaces and membership
+- Workspace creation and management
+- Membership model
+- Role and permission rules
+- Workspace switching
+- Invitation system — deferred (post-MVP)
+- Cross-workspace authorization tests
+
+## Phase 6 — Projects
+- Project CRUD and lifecycle
+- Project membership/access
+- Project overview
+- Tests
+
+## Phase 7 — Boards and tasks
+- Board and column/status design
+- Task CRUD
+- Task assignment
+- Priority and due dates
+- Drag-and-drop ordering and persistence
+- Search/filtering
+- Tests and manual verification
+
+## Phase 8 — Collaboration
+**MVP:** basic comments only. **Post-MVP:** activity history and real-time updates.
+- Comments
+- Activity history
+- Socket.IO authentication and authorized room design
+- Real-time board/task updates
+- Conflict/error behavior
+
+## Phase 9 — Productivity features
+**Post-MVP.**
+- Notifications
+- Calendar/list views
+- Search improvements
+- Analytics dashboard
+
+## Phase 10 — AI assistant
+**Post-MVP.**
+- Evaluate use case and provider/cost/privacy
+- Server-side integration
+- Suggested task generation and breakdown
+- Progress summaries
+- Validation and user approval before applying suggestions
+
+## Phase 11 — Quality and deployment
+**MVP in this phase:** test coverage for critical flows, lightweight pre-deployment security/dependency checks, accessibility checks, deployment, README, screenshots, and demo. **Post-MVP:** deep performance review, Docker, CI/CD (only if needed or explicitly approved).
+- Test coverage for critical flows
+- Security review
+- Performance review
+- Responsive/accessibility review
+- Docker if useful
+- CI/CD
+- Deployment
+- README, screenshots, demo, and portfolio presentation
+
+## Phase gate
+Do not start a new phase until the current milestone is reviewed, manually tested, and approved by the developer. Scope may be adjusted based on learning, time, complexity, and actual project needs.

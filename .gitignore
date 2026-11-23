@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Environment files and secrets (.env.example stays committed — see docs/ARCHITECTURE.md §7)
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Logs
+logs/
+*.log
+
+# Test coverage (from Phase 3 test tooling onward)
+coverage/
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+
+# Editor directories and files
+.vscode/
+.idea/
