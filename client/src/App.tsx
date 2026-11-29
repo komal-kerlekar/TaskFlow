@@ -1,5 +1,7 @@
+import { AppRouter } from './app/router.tsx'
+
 function App() {
-  return <h1>TaskFlow</h1>
+  return <AppRouter />
 }
 
 export default App

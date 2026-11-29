@@ -1,1 +1,104 @@
 @import "tailwindcss";
+
+/*
+ * TaskFlow design tokens (Tailwind CSS v4 `@theme`).
+ *
+ * Tailwind v4 replaces tailwind.config.js with CSS-based configuration.
+ * Every token defined below becomes a utility class:
+ *   --color-accent-600  ->  bg-accent-600, text-accent-600, border-accent-600
+ *   --shadow-card       ->  shadow-card
+ *   --font-sans         ->  font-sans
+ *
+ * Conventions used across the app:
+ *   Surfaces    bg-canvas (page) / bg-surface (cards, sidebar, top bar)
+ *   Text        text-ink (primary) / text-ink-secondary (body) / text-ink-muted (metadata)
+ *   Borders     border-line (decorative) / border-line-control (form controls)
+ *   Accent      bg-accent-600 (primary actions), hover:bg-accent-700
+ *   Radius      rounded-md (controls) / rounded-lg (cards) / rounded-full (badges, avatars)
+ *   Shadow      shadow-card (cards) / shadow-popover (drawer, floating elements)
+ *   Spacing     Tailwind's default scale (4px steps): gap-4, p-5, px-6 ...
+ *   Type scale  text-2xl (page title) / text-base (card title) / text-sm (body, controls)
+ *               / text-xs (metadata)
+ *   Motion      transition-colors duration-150 on interactive elements only
+ */
+
+@theme {
+  /* Typography — system font stack: fast, native, no webfont dependency */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+
+  /* Surfaces */
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f1f5f9;
+
+  /* Text hierarchy */
+  --color-ink: #0f172a;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #64748b;
+
+  /* Borders — `line-control` is dark enough (>=3:1) to identify form
+     control boundaries per WCAG 1.4.11; the others are decorative. */
+  --color-line: #e2e8f0;
+  --color-line-strong: #cbd5e1;
+  --color-line-control: #7f8b9c;
+
+  /* Accent — restrained indigo (primary actions, focus, active nav) */
+  --color-accent-50: #eef2ff;
+  --color-accent-100: #e0e7ff;
+  --color-accent-200: #c7d2fe;
+  --color-accent-500: #6366f1;
+  --color-accent-600: #4f46e5;
+  --color-accent-700: #4338ca;
+
+  /* Semantic states (badges, validation, alerts) */
+  --color-success-50: #ecfdf5;
+  --color-success-600: #059669;
+  --color-success-700: #047857;
+  --color-warning-50: #fffbeb;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+  --color-danger-50: #fef2f2;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+
+  /* Shadows — subtle elevation only */
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-popover: 0 8px 24px -6px rgb(15 23 42 / 0.14);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Visible keyboard focus for every interactive element.
+     Tailwind utilities using focus-visible override this where needed. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent-600);
+    outline-offset: 2px;
+  }
+
+  /* Programmatic focus targets (skip link destination) don't need an outline */
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
+
+  /* Respect reduced-motion preferences */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
