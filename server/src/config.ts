@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 export interface AppConfig {
   port: number
   nodeEnv: 'development' | 'production'
+  mongodbUri: string
 }
 
 /** Print a clear configuration error and stop the process before it starts. */
@@ -43,5 +44,14 @@ export function loadConfig(): AppConfig {
     nodeEnv = rawNodeEnv
   }
 
-  return { port, nodeEnv }
+  const rawMongodbUri = process.env.MONGODB_URI
+  if (!rawMongodbUri) {
+    fail('MONGODB_URI is not set. Copy .env.example to .env and set MONGODB_URI.')
+  }
+  if (!rawMongodbUri.startsWith('mongodb://') && !rawMongodbUri.startsWith('mongodb+srv://')) {
+    // The value itself is never printed — it may contain credentials.
+    fail('MONGODB_URI must start with "mongodb://" or "mongodb+srv://".')
+  }
+
+  return { port, nodeEnv, mongodbUri: rawMongodbUri }
 }

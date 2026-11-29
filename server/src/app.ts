@@ -1,11 +1,22 @@
 import express, { type NextFunction, type Request, type Response } from 'express'
 import type { AppConfig } from './config.js'
+import { getDatabaseStatus } from './db.js'
 
 /** Basic security headers — implemented directly to avoid extra dependencies at this stage. */
 function securityHeaders(_req: Request, res: Response, next: NextFunction): void {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('X-Frame-Options', 'DENY')
   res.setHeader('Referrer-Policy', 'no-referrer')
+  next()
+}
+
+/** One line per completed request: method, path (never the query string), status, duration. */
+function requestLogger(req: Request, res: Response, next: NextFunction): void {
+  const start = performance.now()
+  res.on('finish', () => {
+    const durationMs = (performance.now() - start).toFixed(1)
+    console.log(`[http] ${req.method} ${req.path} ${res.statusCode} ${durationMs} ms`)
+  })
   next()
 }
 
@@ -27,6 +38,9 @@ function getErrorStatus(err: unknown): number {
 export function createApp(config: AppConfig) {
   const app = express()
 
+  // --- Request logging (first, so every request — including errors — is logged) ---
+  app.use(requestLogger)
+
   // --- Basic security-conscious defaults ---
   app.disable('x-powered-by') // hide the Express fingerprint header
   app.use(securityHeaders)
@@ -34,12 +48,15 @@ export function createApp(config: AppConfig) {
   // --- Body parsing (JSON), with a small size limit as a basic abuse guard ---
   app.use(express.json({ limit: '10kb' }))
 
-  // --- Health endpoint (prefix confirmed per docs/API_STANDARDS.md §1) ---
+  // --- Health endpoint (prefix confirmed per docs/API_STANDARDS.md §1; behavior in §5) ---
   app.get('/api/v1/health', (_req, res) => {
-    res.status(200).json({
-      status: 'ok',
+    const database = getDatabaseStatus()
+    const databaseHealthy = database === 'connected'
+    res.status(databaseHealthy ? 200 : 503).json({
+      status: databaseHealthy ? 'ok' : 'unavailable',
       uptime: process.uptime(),
       timestamp: new Date().toISOString(),
+      database: { status: database },
     })
   })
 
