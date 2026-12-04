@@ -34,6 +34,15 @@ HTTP framework for REST API routes and middleware.
 ### TypeScript
 Shared language and typing discipline with the frontend. Configure and use types for request validation, domain logic, and API boundaries without assuming TypeScript alone validates runtime data.
 
+### Zod
+Runtime validation and normalization schemas at backend boundaries (Phase 3, Milestone 1: user input). TypeScript types alone do not validate runtime data; Zod schemas are the single source of truth for input rules and are reusable by future API middleware (ADR-009).
+
+### Argon2 (`argon2` package)
+Password hashing with Argon2id (ADR-008): hashes passwords before storage and verifies them during login using explicit OWASP parameters. Plaintext passwords are never stored.
+
+### Express Session and connect-mongo (planned — Milestone 2)
+Server-side sessions with a MongoDB session store and secure HTTP-only cookies (ADR-008). Not installed until Milestone 2.
+
 ## Database
 
 ### MongoDB
@@ -42,11 +51,16 @@ Document database for application data.
 ### Mongoose
 Schema definitions, model operations, indexes, and database interaction. Use appropriate references/embedded structures based on access patterns and data ownership.
 
+## Testing
+
+### Vitest
+Test runner for backend tests (ADR-009), chosen for native TypeScript/ESM support and compatibility with the Vite toolchain. Run with `npm test` in `server/`; tests use a dedicated local `taskflow_test` MongoDB database (see `docs/TESTING.md`).
+
 ## Planned technologies (not yet approved for implementation)
 - Socket.IO: real-time collaboration and notifications
 - Recharts: analytics visualizations
 - Cloudinary or similar: attachment storage
-- Testing tools: select when testing infrastructure is introduced
+- Frontend component test tooling: select when component tests are introduced
 - Docker: later development/deployment convenience
 - GitHub Actions: later CI automation
 - LLM provider/LangGraph: evaluate for AI assistant after core product is working

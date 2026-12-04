@@ -14,13 +14,13 @@ TaskFlow is a modern, collaborative project-management SaaS application for orga
 ## Planned technology stack
 - Frontend: React, TypeScript, Vite, Tailwind CSS
 - Client state: Redux Toolkit, used selectively for shared application state
-- Backend: Node.js, Express, TypeScript
+- Backend: Node.js, Express, TypeScript, Zod (validation), Argon2 (password hashing)
 - Database: MongoDB, Mongoose
 - API: REST initially
 - Future real-time features: Socket.IO
 - Future charts: Recharts
 - Future file storage: Cloudinary or another approved storage provider
-- Testing: tools selected during implementation based on project needs
+- Testing: Vitest for backend tests; frontend test tooling selected when needed
 - Deployment: hosting providers chosen and verified when deployment phase begins
 
 See `docs/TECH_STACK.md` for details and rationale.
@@ -50,4 +50,8 @@ See `docs/TECH_STACK.md` for details and rationale.
 - `docs/PHASE_0_FINAL_DECISIONS.md` — approved Phase 0 decisions record
 
 ## Status
-Phase 0 complete (2026-11-22): planning and initial decisions recorded in `docs/PHASE_0_FINAL_DECISIONS.md`. Phase 1 (project foundation) not yet started; no application code has been initialized.
+- Phase 0 complete (2026-11-22): planning and decisions recorded in `docs/PHASE_0_FINAL_DECISIONS.md`.
+- Phase 1 complete (2026-11-26): repository, React/TypeScript/Vite frontend, Tailwind CSS, Express/TypeScript backend foundation.
+- Phase 2 complete (2026-11-29): environment validation, MongoDB connection, health endpoint, logging, graceful-shutdown handlers.
+- Phase 4 complete (2026-11-29): design tokens, UI primitives, routing, application shell, placeholder pages (light theme).
+- Phase 3 in progress: Milestone 1 complete (2026-12-02) — user model, Zod validation, Argon2id password hashing, user service, backend tests. Milestones 2–4 (sessions and auth APIs, frontend authentication, Google OIDC) not started.

@@ -46,5 +46,8 @@ Do not report a check as passed if it was not run. Record any unavailable check 
 ## 5. Test data
 Use clearly identified test fixtures or seed data. Do not use real personal information or secrets. Clean up test-created data safely and only in the test environment.
 
-## 6. Tool selection
-Testing libraries and scripts will be chosen during implementation based on compatibility, project needs, and maintainability. Avoid installing a large testing stack before it is needed.
+## 6. Tool selection (selected 2026-12-02, ADR-009)
+- **Vitest** is the backend test runner (`server/` package). Chosen for native TypeScript/ESM support, minimal configuration, and compatibility with the Vite-based frontend toolchain.
+- Run all backend tests: `npm test` in `server/`. Watch mode: `npx vitest` in `server/`. Type checking includes tests: `npm run typecheck` (uses `server/tsconfig.test.json`).
+- **Test database:** tests may only use a MongoDB database named `taskflow_test`. `server/tests/helpers/test-db.ts` refuses any other database name (including the development `taskflow` database) when connecting and again before clearing data, and never includes the URI in error messages (it may contain credentials). Test files run sequentially (`fileParallelism: false`); the database-connected test files each clear the `users` collection before and after they run, leaving no test data behind.
+- Frontend component test tooling: not yet selected; introduce when a component behavior needs automated coverage.

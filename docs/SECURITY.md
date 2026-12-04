@@ -16,6 +16,7 @@ Security must be considered at every feature boundary. These guidelines are a ba
 - Validate authentication credentials and handle invalid/expired credentials consistently.
 - Protect sensitive account actions.
 - Avoid leaking whether an account exists where it creates unnecessary enumeration risk.
+- Implementation status (Phase 3, Milestone 1): passwords are hashed with Argon2id via the maintained `argon2` package using explicit OWASP parameters (19 MiB memory, 2 iterations, 1 degree of parallelism, 32-byte hash). Hash protection: hashes are excluded from queries by default (`select: false`); JSON serialization strips the hash (`toJSON` transform); and `createUser` returns a `SafeUser` object that has no hash field by construction. The `findUserByEmail` lookup deliberately retrieves the hash into memory so password verification can run — that value must never be serialized or logged. Email uniqueness is enforced by a database index, and duplicate-email conflicts are surfaced as a typed service error.
 
 ## 3. Authorization
 - Authentication means the user is logged in; authorization means they may perform the requested action. Both must be checked where required.

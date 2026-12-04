@@ -14,6 +14,8 @@ MVP scope and deferrals are recorded in `docs/PHASE_0_FINAL_DECISIONS.md`; featu
 - Authentication-protected routes
 - Backend authorization checks
 
+**Implementation status (Phase 3):** Milestone 1 complete — user model, email normalization and uniqueness, input validation, Argon2id password hashing/verification, and tests. Planned: Milestone 2 (sessions and authentication APIs), Milestone 3 (frontend authentication), Milestone 4 (Google OIDC sign-in — part of MVP scope per ADR-008). Deferred beyond MVP, not cancelled: mandatory email verification (ADR-008).
+
 ## 2. Workspaces
 - Create, rename, and manage workspaces
 - Workspace owner

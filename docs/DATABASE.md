@@ -45,3 +45,17 @@ Board and task ordering will require a deliberate persistence strategy. Do not i
 
 ## 6. Privacy and data minimization
 Store only data needed for the product. Define deletion/retention behavior when relevant. Avoid storing sensitive data unnecessarily.
+
+## 7. Implemented model: User (Phase 3, Milestone 1)
+Implemented in `server/src/modules/users/user.model.ts`. Registration, login, and sessions are later milestones — today only the model, validation, password hashing, and user service exist.
+
+| Field | Type | Notes |
+|---|---|---|
+| `displayName` | string | Required; trimmed; 2–64 characters |
+| `email` | string | Required; maximum 254 characters; stored normalized (trimmed, lowercased); **unique index** — the database-level authority for one account per email (case variants collide too) |
+| `passwordHash` | string | Argon2id hash; `select: false` (excluded from queries unless explicitly requested); conditionally required — required for `provider: "local"`, absent for future Google accounts; stripped from JSON by the schema's `toJSON` transform |
+| `provider` | enum `local` / `google` | How the account was created; defaults to `local` |
+| `googleId` | string (optional) | Google subject ID reserved for Phase 3 Milestone 4; unique + sparse index so local accounts never collide |
+| `createdAt`, `updatedAt` | dates | Added by Mongoose `timestamps: true` |
+
+Validation layering: Zod schemas (`user.validation.ts`) validate and normalize input at the service boundary — Zod is where email *format* and length rules live. Mongoose validators act as a database-level backstop for what they declare: required fields, `displayName` length (2–64), `email` maximum length (254), and the `provider` enum — the schema does not validate email format. The unique index enforces uniqueness. Duplicate-key errors (MongoDB code 11000) on the email index are mapped to a typed `DuplicateEmailError` in the service; conflicts on other indexes are not — there is no racy "check, then insert" pre-query.
