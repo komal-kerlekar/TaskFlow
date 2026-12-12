@@ -47,7 +47,7 @@ Board and task ordering will require a deliberate persistence strategy. Do not i
 Store only data needed for the product. Define deletion/retention behavior when relevant. Avoid storing sensitive data unnecessarily.
 
 ## 7. Implemented model: User (Phase 3, Milestone 1)
-Implemented in `server/src/modules/users/user.model.ts`. Registration, login, and sessions are later milestones — today only the model, validation, password hashing, and user service exist.
+Implemented in `server/src/modules/users/user.model.ts`. Registration and login endpoints are later milestones — today the model, validation, password hashing, user service, and (Milestone 2) the password authentication service (`server/src/modules/auth/auth.service.ts`) exist. Password hashes are read from this collection by exactly one function, `findUserCredentialsByEmail` (authentication-only); ordinary lookups such as `findUserById` never select the hash.
 
 | Field | Type | Notes |
 |---|---|---|

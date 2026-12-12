@@ -50,6 +50,8 @@ Responsibilities:
 
 Avoid putting business logic in controllers or creating abstractions without a clear need.
 
+Authentication is split deliberately: the `users` module owns user data access — including `findUserCredentialsByEmail`, the sole source of password hashes — while the `auth` module owns credential policy (`authenticate()` in `server/src/modules/auth/auth.service.ts`: verification, dummy verification for unknown emails, and fail-closed handling of unusable stored hashes). Controllers and other application-facing code receive only `SafeUser` data and never a credential object.
+
 ## 5. Proposed repository structure
 
 ```text

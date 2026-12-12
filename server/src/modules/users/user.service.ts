@@ -1,4 +1,5 @@
-import { hashPassword, verifyPassword } from './password.js'
+import { isValidObjectId } from 'mongoose'
+import { hashPassword } from './password.js'
 import { User, type AuthProvider, type UserDocument } from './user.model.js'
 import { createUserSchema, normalizeEmail } from './user.validation.js'
 
@@ -15,6 +16,17 @@ export interface SafeUser {
   googleId?: string
   createdAt: Date
   updatedAt: Date
+}
+
+/**
+ * The only shape that legitimately carries a password hash: three scalar
+ * fields, produced by exactly one function (`findUserCredentialsByEmail`),
+ * consumed only by the authentication service.
+ */
+export interface UserCredentials {
+  id: string
+  email: string
+  passwordHash: string
 }
 
 /** An account with this email already exists. Milestone 2 maps it to HTTP 409. */
@@ -62,6 +74,46 @@ function toSafeUser(user: UserDocument): SafeUser {
 }
 
 /**
+ * Find a user by id for ordinary application use. The query does NOT select
+ * the password hash (the schema excludes it by default), so the hash is
+ * physically absent from the loaded document — serialization tricks such as
+ * `toObject()` or `.lean()` cannot expose what was never fetched. Returns
+ * plain safe data, never a Mongoose document.
+ */
+export async function findUserById(id: string): Promise<SafeUser | null> {
+  if (!isValidObjectId(id)) {
+    // A malformed id would make Mongoose throw a CastError; it simply means
+    // "no such user".
+    return null
+  }
+  const user = await User.findById(id)
+  return user === null ? null : toSafeUser(user)
+}
+
+/**
+ * Credentials for password verification ONLY. This is the single function
+ * in the codebase whose return type contains a password hash: a minimal
+ * plain object with exactly `id`, `email`, and `passwordHash` — never a
+ * Mongoose document, never safe-to-serialize user data. It exists for the
+ * authentication service and must not be used by controllers or other
+ * application-facing code.
+ *
+ * Returns `null` both for an unknown email and for an account without a
+ * password (a future Google account), so callers cannot tell the two apart.
+ */
+export async function findUserCredentialsByEmail(email: string): Promise<UserCredentials | null> {
+  const user = await User.findOne({ email: normalizeEmail(email) }).select('+passwordHash')
+  if (user === null || !user.passwordHash) {
+    return null
+  }
+  return {
+    id: user._id.toString(),
+    email: user.email,
+    passwordHash: user.passwordHash,
+  }
+}
+
+/**
  * Validate, normalize, hash, and store a new password-based ("local") account.
  *
  * - Invalid input surfaces as ZodError (Milestone 2 maps it to HTTP 400).
@@ -87,25 +139,4 @@ export async function createUser(input: unknown): Promise<SafeUser> {
     }
     throw error
   }
-}
-
-/**
- * Find a user by email. The address is normalized first, so any casing or
- * surrounding whitespace still matches. The password hash is selected
- * because this lookup exists for login verification; API responses are
- * protected separately by the schema's toJSON transform.
- */
-export async function findUserByEmail(email: string): Promise<UserDocument | null> {
-  return User.findOne({ email: normalizeEmail(email) }).select('+passwordHash')
-}
-
-/**
- * Verify a plaintext password against the user's stored hash.
- * Accounts without a password (future Google accounts) always fail.
- */
-export async function verifyUserPassword(user: UserDocument, plain: string): Promise<boolean> {
-  if (!user.passwordHash) {
-    return false
-  }
-  return verifyPassword(plain, user.passwordHash)
 }

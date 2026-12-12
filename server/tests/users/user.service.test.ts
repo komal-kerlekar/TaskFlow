@@ -9,9 +9,9 @@ import { User } from '../../src/modules/users/user.model.js'
 import {
   createUser,
   DuplicateEmailError,
-  findUserByEmail,
+  findUserById,
+  findUserCredentialsByEmail,
   isDuplicateEmailError,
-  verifyUserPassword,
 } from '../../src/modules/users/user.service.js'
 
 const validInput = {
@@ -91,55 +91,67 @@ describe('createUser', () => {
   })
 })
 
-describe('findUserByEmail', () => {
-  it('finds a user by mixed-case email (normalizes before querying)', async () => {
-    await createUser(validInput)
+describe('findUserById', () => {
+  it('returns safe user data without the password hash', async () => {
+    const created = await createUser(validInput)
 
-    const found = await findUserByEmail('  ADA@Example.COM  ')
+    const found = await findUserById(created._id)
 
     expect(found?.email).toBe('ada@example.com')
-    // The hash is available for login verification...
-    expect(found?.passwordHash).toMatch(/^\$argon2id\$/)
-    // ...but never reaches an API response (verified by the model's toJSON test).
+    expect(found?.provider).toBe('local')
+    expect(found).not.toHaveProperty('passwordHash')
+    expect(JSON.stringify(found)).not.toContain('$argon2id$')
   })
 
-  it('returns null for an unknown email', async () => {
-    expect(await findUserByEmail('nobody@example.com')).toBeNull()
+  it('returns null for an unknown id', async () => {
+    expect(await findUserById('507f1f77bcf86cd799439011')).toBeNull()
+  })
+
+  it('returns null for an id that is not a valid object id', async () => {
+    expect(await findUserById('not-an-object-id')).toBeNull()
   })
 })
 
-describe('verifyUserPassword', () => {
-  it('returns true for the correct password', async () => {
+describe('findUserCredentialsByEmail', () => {
+  it('returns exactly id, email, and passwordHash — nothing else', async () => {
     await createUser(validInput)
 
-    const user = await findUserByEmail(validInput.email)
-    if (user === null) {
-      throw new Error('expected the created user to be found')
-    }
+    const credentials = await findUserCredentialsByEmail(validInput.email)
 
-    expect(await verifyUserPassword(user, 'correct horse battery staple')).toBe(true)
+    expect(credentials).not.toBeNull()
+    expect(Object.keys(credentials!).sort()).toEqual(['email', 'id', 'passwordHash'])
   })
 
-  it('returns false for an incorrect password', async () => {
+  it('explicitly selects the password hash', async () => {
     await createUser(validInput)
 
-    const user = await findUserByEmail(validInput.email)
-    if (user === null) {
-      throw new Error('expected the created user to be found')
-    }
+    const credentials = await findUserCredentialsByEmail(validInput.email)
 
-    expect(await verifyUserPassword(user, 'wrong password')).toBe(false)
+    // Without ".select('+passwordHash')" this field would be absent.
+    expect(credentials?.passwordHash).toMatch(/^\$argon2id\$/)
   })
 
-  it('returns false for an account without a password (Google account)', async () => {
-    const googleUser = await User.create({
+  it('normalizes the email before querying', async () => {
+    await createUser(validInput)
+
+    const credentials = await findUserCredentialsByEmail('  ADA@Example.COM  ')
+
+    expect(credentials?.email).toBe('ada@example.com')
+  })
+
+  it('returns null for an unknown email', async () => {
+    expect(await findUserCredentialsByEmail('nobody@example.com')).toBeNull()
+  })
+
+  it('returns null for an account without a password (Google account)', async () => {
+    await User.create({
       displayName: 'Grace Hopper',
       email: 'grace@example.com',
       provider: 'google',
       googleId: 'google-oauth2|55555',
     })
 
-    expect(await verifyUserPassword(googleUser, 'anything')).toBe(false)
+    expect(await findUserCredentialsByEmail('grace@example.com')).toBeNull()
   })
 })
 
