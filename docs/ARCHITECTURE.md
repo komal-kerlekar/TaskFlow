@@ -71,9 +71,10 @@ TaskFlow/
 │       └── utils/
 └── server/
     └── src/
-        ├── config/
+        ├── config.ts
+        ├── middleware/
         ├── modules/
-        ├── middlewares/
+        ├── types/
         ├── utils/
         ├── app.ts
         └── server.ts
@@ -91,11 +92,14 @@ This is a proposed target structure. Create directories and files only when the 
 6. Model/database operation is performed as needed.
 7. Result returns through controller using consistent response/error conventions.
 
+Current middleware order in `createApp` (Phase 3, Milestone 2): request logging → security headers → JSON body parsing → session middleware → routes (the health endpoint today) → not-found handler → centralized error handler. Later Milestone 2 tasks add cross-cutting middleware (CSRF, CORS) within this pipeline.
+
 ## 7. Environment separation
 - Development, test, and production configuration should be separated.
 - Secrets must be supplied through environment variables or an approved secret manager.
 - Never commit real `.env` files.
 - Provide `.env.example` with placeholder values only.
+- Required environment variables are validated at startup and documented in `server/.env.example`; `SESSION_SECRET` (the session-cookie signing secret, at least 32 characters) is required in every environment and is never logged.
 
 ## 8. Future real-time architecture
 Socket.IO may be introduced after core REST functionality is stable. Events must be authenticated and scoped to authorized workspace/project rooms. The server remains the source of truth; clients must not be trusted to authorize events or mutate protected data.
@@ -110,3 +114,11 @@ AI functionality should be encapsulated behind a service/module. API keys must r
 - Feature modules should not access another module's internals without a clear interface.
 - Keep security and validation at backend boundaries.
 - Architectural changes require discussion and an entry in `docs/DECISIONS.md`.
+
+## 11. Session architecture (Phase 3, Milestone 2)
+- Sessions are server-side: the cookie carries only the signed session ID (`taskflow.sid`); session data lives in MongoDB. JWT-based authentication was rejected in favor of this model (ADR-008).
+- Storage is a `connect-mongo` store that reuses the existing Mongoose connection via `mongoose.connection.getClient()`. There is exactly one database connection: sessions land in whichever database Mongoose is connected to (`taskflow` in development, `taskflow_test` in tests).
+- Cookie configuration: HTTP-only, SameSite=Lax, Path=/, 7-day lifetime, `Secure` in production only, signed with `SESSION_SECRET`. `resave`, `saveUninitialized`, and `rolling` are all disabled.
+- Session data is kept to the minimum: only `userId` (a string) is planned, declared via TypeScript session-data augmentation in `server/src/types/express-session.d.ts`. No user object is stored in the session, so permission changes and account deletion take effect on the next request.
+- The session middleware is created by a factory (`server/src/middleware/session.ts`) and mounted in `createApp` after body parsing and before routes.
+- Known limitations: sessions share the application database (acceptable at this scale; a dedicated store is a deployment-time consideration); production behind a TLS-terminating reverse proxy requires Express `trust proxy` configuration before secure cookies are emitted.

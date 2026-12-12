@@ -4,6 +4,35 @@ export interface AppConfig {
   port: number
   nodeEnv: 'development' | 'production'
   mongodbUri: string
+  sessionSecret: string
+}
+
+/** The result of validating SESSION_SECRET: either the value or an error. */
+type SessionSecretResult = { secret: string } | { error: string }
+
+/** Minimum length for the session-signing secret (characters). */
+export const SESSION_SECRET_MIN_LENGTH = 32
+
+/**
+ * Validate SESSION_SECRET without ever printing its value.
+ * Required in every environment; at least 32 characters; blank counts as
+ * missing. Error messages mention only the rule and, where useful, the
+ * received *length* — never the content.
+ */
+export function resolveSessionSecret(raw: string | undefined): SessionSecretResult {
+  if (raw === undefined || raw.trim() === '') {
+    return {
+      error:
+        'SESSION_SECRET is not set. Copy .env.example to .env and generate one with: ' +
+        'node -e "console.log(require(\'node:crypto\').randomBytes(48).toString(\'hex\'))"',
+    }
+  }
+  if (raw.length < SESSION_SECRET_MIN_LENGTH) {
+    return {
+      error: `SESSION_SECRET must be at least ${SESSION_SECRET_MIN_LENGTH} characters long (received ${raw.length}).`,
+    }
+  }
+  return { secret: raw }
 }
 
 /** Print a clear configuration error and stop the process before it starts. */
@@ -53,5 +82,10 @@ export function loadConfig(): AppConfig {
     fail('MONGODB_URI must start with "mongodb://" or "mongodb+srv://".')
   }
 
-  return { port, nodeEnv, mongodbUri: rawMongodbUri }
+  const sessionSecretResult = resolveSessionSecret(process.env.SESSION_SECRET)
+  if ('error' in sessionSecretResult) {
+    fail(sessionSecretResult.error)
+  }
+
+  return { port, nodeEnv, mongodbUri: rawMongodbUri, sessionSecret: sessionSecretResult.secret }
 }

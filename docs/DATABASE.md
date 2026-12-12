@@ -59,3 +59,16 @@ Implemented in `server/src/modules/users/user.model.ts`. Registration, login, an
 | `createdAt`, `updatedAt` | dates | Added by Mongoose `timestamps: true` |
 
 Validation layering: Zod schemas (`user.validation.ts`) validate and normalize input at the service boundary — Zod is where email *format* and length rules live. Mongoose validators act as a database-level backstop for what they declare: required fields, `displayName` length (2–64), `email` maximum length (254), and the `provider` enum — the schema does not validate email format. The unique index enforces uniqueness. Duplicate-key errors (MongoDB code 11000) on the email index are mapped to a typed `DuplicateEmailError` in the service; conflicts on other indexes are not — there is no racy "check, then insert" pre-query.
+
+## 8. Session store: `sessions` collection (Phase 3, Milestone 2)
+Created and managed by the `connect-mongo` session store (`server/src/middleware/session.ts`) — **not** a Mongoose domain model, and never queried directly by application code.
+
+| Field | Type | Notes |
+|---|---|---|
+| `_id` | string | The session ID (the value carried, signed, in the `taskflow.sid` cookie) |
+| `session` | string/object | Serialized session data; currently only `userId` once a user logs in (Milestone 2, later task) |
+| `expires` | date | Expiry timestamp; the store creates a TTL index so expired sessions are removed automatically |
+
+- The store reuses the existing Mongoose connection (`mongoose.connection.getClient()`) — it never receives the MongoDB URI and never opens a second connection. Sessions live in whichever database Mongoose is connected to: `taskflow` in development, `taskflow_test` in tests.
+- Because `saveUninitialized` and `resave` are disabled, requests that do not modify the session write nothing to this collection.
+- Test files that create sessions clear the `sessions` collection before and after they run (same safety-guarded helper used for `users`).

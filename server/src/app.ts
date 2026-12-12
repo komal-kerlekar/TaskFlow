@@ -1,6 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from 'express'
 import type { AppConfig } from './config.js'
 import { getDatabaseStatus } from './db.js'
+import { createSessionMiddleware } from './middleware/session.js'
 
 /** Basic security headers — implemented directly to avoid extra dependencies at this stage. */
 function securityHeaders(_req: Request, res: Response, next: NextFunction): void {
@@ -47,6 +48,9 @@ export function createApp(config: AppConfig) {
 
   // --- Body parsing (JSON), with a small size limit as a basic abuse guard ---
   app.use(express.json({ limit: '10kb' }))
+
+  // --- Sessions: server-side state in MongoDB, hardened cookie (Milestone 2) ---
+  app.use(createSessionMiddleware(config))
 
   // --- Health endpoint (prefix confirmed per docs/API_STANDARDS.md §1; behavior in §5) ---
   app.get('/api/v1/health', (_req, res) => {
