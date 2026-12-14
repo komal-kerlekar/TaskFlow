@@ -94,7 +94,7 @@ This is a proposed target structure. Create directories and files only when the 
 6. Model/database operation is performed as needed.
 7. Result returns through controller using consistent response/error conventions.
 
-Current middleware order in `createApp` (Phase 3, Milestone 2 — CSRF and CORS): request logging → security headers → CORS (answers preflight `OPTIONS` with 204 and short-circuits before body parsing and sessions) → JSON body parsing → session middleware → CSRF (needs the session; validates unsafe requests before any route) → routes (the health endpoint today) → not-found handler → centralized error handler.
+Current middleware order in `createApp` (Phase 3, Milestone 2 — CSRF, CORS, and authentication APIs): request logging → security headers → CORS (answers preflight `OPTIONS` with 204 and short-circuits before body parsing and sessions) → JSON body parsing → session middleware → CSRF (needs the session; validates unsafe requests before any route) → routes (the authentication APIs under `/api/v1/auth`, with login and registration rate-limited, plus the health endpoint) → not-found handler → centralized error handler.
 
 ## 7. Environment separation
 - Development, test, and production configuration should be separated.
@@ -122,6 +122,7 @@ AI functionality should be encapsulated behind a service/module. API keys must r
 - Storage is a `connect-mongo` store that reuses the existing Mongoose connection via `mongoose.connection.getClient()`. There is exactly one database connection: sessions land in whichever database Mongoose is connected to (`taskflow` in development, `taskflow_test` in tests).
 - Cookie configuration: HTTP-only, SameSite=Lax, Path=/, 7-day lifetime, `Secure` in production only, signed with `SESSION_SECRET`. `resave`, `saveUninitialized`, and `rolling` are all disabled.
 - Session data is kept to the minimum: only `userId` (a string, written at login) and `csrfToken` (the session-bound CSRF token, written on the first safe request) are declared via TypeScript session-data augmentation in `server/src/types/express-session.d.ts`. No user object is stored in the session, so permission changes and account deletion take effect on the next request.
+- Session lifecycle (Milestone 2.4): login and registration call `req.session.regenerate()` before writing `userId`, destroying the pre-authentication session ID and issuing a new one together with a fresh CSRF token (fixation defense). Logout and stale-session cleanup (`GET /me` when the account no longer exists) call `req.session.destroy()` and expire both cookies. The handlers live in `server/src/modules/auth/auth.routes.ts`, mounted after the CSRF middleware.
 - The session middleware is created by a factory (`server/src/middleware/session.ts`) and mounted in `createApp` after body parsing and before routes.
 - Known limitations: sessions share the application database (acceptable at this scale; a dedicated store is a deployment-time consideration); production behind a TLS-terminating reverse proxy requires Express `trust proxy` configuration before secure cookies are emitted.
 

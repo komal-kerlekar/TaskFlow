@@ -45,7 +45,7 @@ async function verificationFailsClosed(plain: string, hash: string): Promise<boo
 
 /**
  * Verify an email/password pair — the single entry point for password
- * authentication (login arrives in a later Milestone 2 task).
+ * authentication (called by the login endpoint in auth.routes.ts).
  *
  * - Unknown email or passwordless account (future Google account): one
  *   dummy verification runs, then `null` — both cases look identical from

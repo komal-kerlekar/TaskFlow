@@ -116,8 +116,9 @@ export async function findUserCredentialsByEmail(email: string): Promise<UserCre
 /**
  * Validate, normalize, hash, and store a new password-based ("local") account.
  *
- * - Invalid input surfaces as ZodError (Milestone 2 maps it to HTTP 400).
- * - A duplicate email surfaces as DuplicateEmailError (HTTP 409 later).
+ * - Invalid input surfaces as ZodError (the registration endpoint maps it
+ *   to HTTP 400 with field-level details).
+ * - A duplicate email surfaces as DuplicateEmailError (mapped to HTTP 409).
  * - The returned object has no passwordHash field at all.
  */
 export async function createUser(input: unknown): Promise<SafeUser> {

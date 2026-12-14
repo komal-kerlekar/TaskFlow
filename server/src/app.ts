@@ -4,6 +4,7 @@ import { getDatabaseStatus } from './db.js'
 import { createCorsMiddleware } from './middleware/cors.js'
 import { createCsrfProtection } from './middleware/csrf.js'
 import { createSessionMiddleware } from './middleware/session.js'
+import { createAuthRouter } from './modules/auth/auth.routes.js'
 
 /** Basic security headers — implemented directly to avoid extra dependencies at this stage. */
 function securityHeaders(_req: Request, res: Response, next: NextFunction): void {
@@ -61,6 +62,10 @@ export function createApp(config: AppConfig) {
   // --- CSRF (Milestone 2): session-bound tokens; needs the session above,
   // and must run before every route so no unsafe request skips it ---
   app.use(createCsrfProtection(config))
+
+  // --- Authentication APIs (Milestone 2.4): after CSRF (unsafe auth
+  // requests carry a token) and before health/404 ---
+  app.use('/api/v1/auth', createAuthRouter(config))
 
   // --- Health endpoint (prefix confirmed per docs/API_STANDARDS.md §1; behavior in §5) ---
   app.get('/api/v1/health', (_req, res) => {

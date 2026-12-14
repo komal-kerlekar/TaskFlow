@@ -47,6 +47,7 @@ Status code conventions:
 - `404` — resource not found
 - `409` — conflict (for example, duplicate data)
 - `413` — request body too large
+- `429` — rate limit exceeded (too many requests; see §11)
 - `500` — unexpected server error (details hidden in production responses)
 - `503` — required dependency unavailable (used by the health endpoint)
 
@@ -98,3 +99,21 @@ Use an API testing tool during development. An API documentation standard/tool m
 - Every unsafe request (`POST`, `PUT`, `PATCH`, `DELETE`) must carry the `X-CSRF-Token` header whose value equals the token stored in the current server-side session. Clients obtain the token from the readable `taskflow.csrf` cookie that safe responses set. Rejections use `403` with the standard error shape: `{ "error": { "message": "CSRF token missing or invalid" } }`.
 - Safe requests (`GET`, `HEAD`, `OPTIONS`) never require a token; they may receive one.
 - CORS is not a CSRF defense: token validation runs for every unsafe request regardless of the request's origin.
+
+## 11. Authentication endpoints
+
+All four endpoints live under `/api/v1/auth` and follow the envelope and status-code rules above. Authentication state exists only in the server-side session (`docs/SECURITY.md` §2) — request bodies never carry identity, and unknown input fields are stripped by validation.
+
+| Method | Path | Success | Failures |
+|---|---|---|---|
+| `POST` | `/api/v1/auth/register` | `201` SafeUser + fresh session cookies (auto-login) | `400` (with `details`), `403`, `409`, `429` |
+| `POST` | `/api/v1/auth/login` | `200` SafeUser + regenerated session cookies | `400` (with `details`), `401`, `403`, `429` |
+| `POST` | `/api/v1/auth/logout` | `204` (no body) + both cookies expired | `403` |
+| `GET` | `/api/v1/auth/me` | `200` SafeUser | `401` |
+
+Rules:
+- Registration and login regenerate the session ID and issue a fresh CSRF token before responding (session-fixation defense); logout destroys the session. Every unsafe request still requires `X-CSRF-Token` per §10.
+- Validation failures answer `400` with field-level details inside the standard error object: `{ "error": { "message": "Invalid request", "details": [{ "path": "password", "message": "..." }] } }`.
+- Every failed login answers the identical body: `{ "error": { "message": "Invalid email or password" } }` — unknown email, wrong password, and passwordless accounts are indistinguishable.
+- Rate limits (per client IP; all attempts counted, successes included): login 10 per 15 minutes, registration 10 per hour. Exceeding either answers `429` with `Retry-After` and `{ "error": { "message": "Too many requests. Please try again later." } }`.
+- `GET /me` resolves the user from the session only; a session whose account was deleted is destroyed and returns `401`.

@@ -1,9 +1,9 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import type { RequestHandler } from 'express'
+import type { RequestHandler, Response } from 'express'
 import type { AppConfig } from '../config.js'
 
 /** Name of the readable cookie that mirrors the session token to frontend JS. */
-const CSRF_COOKIE_NAME = 'taskflow.csrf'
+export const CSRF_COOKIE_NAME = 'taskflow.csrf'
 
 /** Request header the frontend must send with every unsafe request. */
 const CSRF_HEADER_NAME = 'x-csrf-token'
@@ -26,6 +26,24 @@ const REJECTION = { error: { message: 'CSRF token missing or invalid' } } as con
 /** Generate a cryptographically secure token (32 bytes of randomness). */
 export function generateCsrfToken(): string {
   return randomBytes(CSRF_TOKEN_BYTES).toString('hex')
+}
+
+/**
+ * Set the readable CSRF cookie for a token.
+ *
+ * Shared by the safe-request path in the middleware below and by the
+ * login/registration handlers (Milestone 2.4), which rotate the token and
+ * must re-issue the cookie with identical options — one definition means
+ * the two paths can never drift apart.
+ */
+export function issueCsrfCookie(res: Response, token: string, config: AppConfig): void {
+  res.cookie(CSRF_COOKIE_NAME, token, {
+    httpOnly: false, // frontend JavaScript must read it
+    secure: config.nodeEnv === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: SEVEN_DAYS_MS,
+  })
 }
 
 /** True only for a string of exactly 64 lowercase hexadecimal characters. */
@@ -67,9 +85,9 @@ export function timingSafeStringEqual(a: string, b: string): boolean {
  *   that matches the session token; anything else is rejected with 403.
  *
  * Lifecycle: the token dies with the session (logout destroys both). It
- * must be regenerated together with `req.session.regenerate()` after
- * login (Milestone 2.4) so a pre-login token cannot survive a privilege
- * change.
+ * is regenerated together with `req.session.regenerate()` at login and
+ * registration (Milestone 2.4) so a pre-login token cannot survive a
+ * privilege change.
  *
  * The cookie is re-set on every safe request: harmless, and it self-heals
  * if the browser lost it, without needing cookie parsing middleware.
@@ -82,13 +100,7 @@ export function createCsrfProtection(config: AppConfig): RequestHandler {
         token = generateCsrfToken()
         req.session.csrfToken = token
       }
-      res.cookie(CSRF_COOKIE_NAME, token, {
-        httpOnly: false, // frontend JavaScript must read it
-        secure: config.nodeEnv === 'production',
-        sameSite: 'lax',
-        path: '/',
-        maxAge: SEVEN_DAYS_MS,
-      })
+      issueCsrfCookie(res, token, config)
       next()
       return
     }

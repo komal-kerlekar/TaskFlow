@@ -49,9 +49,11 @@ function buildConfig(nodeEnv: 'development' | 'production'): AppConfig {
 }
 
 /**
- * A minimal app with session + CSRF middleware and probe routes. The real
- * app has no mutating endpoint yet (auth APIs arrive in M2.4), so behavior
- * is verified against the same exported factories createApp uses.
+ * A minimal app with session + CSRF middleware and probe routes. It
+ * deliberately avoids the real app so CSRF behavior can be observed in
+ * isolation; the real app's auth endpoints (which mount after this
+ * middleware) are covered in tests/auth/auth.routes.test.ts. Both use the
+ * same exported factories createApp uses.
  */
 function createProbeApp(nodeEnv: 'development' | 'production' = 'development'): express.Express {
   const config = buildConfig(nodeEnv)
