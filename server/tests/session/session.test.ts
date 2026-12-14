@@ -36,8 +36,9 @@ function buildConfig(nodeEnv: 'development' | 'production'): AppConfig {
 
 /**
  * A minimal app with the session middleware and two probe routes. The real
- * app has no session-touching endpoint yet (auth APIs arrive in M2.4), so
- * behavior is verified against the same exported factory createApp uses.
+ * app's auth endpoints (implemented in M2.4) are covered in
+ * tests/auth/auth.routes.test.ts; here, session behavior is verified
+ * against the same exported factory createApp uses.
  */
 function createProbeApp(nodeEnv: 'development' | 'production' = 'development'): express.Express {
   const app = express()
