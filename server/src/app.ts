@@ -1,6 +1,8 @@
 import express, { type NextFunction, type Request, type Response } from 'express'
 import type { AppConfig } from './config.js'
 import { getDatabaseStatus } from './db.js'
+import { createCorsMiddleware } from './middleware/cors.js'
+import { createCsrfProtection } from './middleware/csrf.js'
 import { createSessionMiddleware } from './middleware/session.js'
 
 /** Basic security headers — implemented directly to avoid extra dependencies at this stage. */
@@ -46,11 +48,19 @@ export function createApp(config: AppConfig) {
   app.disable('x-powered-by') // hide the Express fingerprint header
   app.use(securityHeaders)
 
+  // --- CORS (Milestone 2): restricted to CLIENT_URL; answers preflight
+  // OPTIONS here so it short-circuits before body parsing and sessions ---
+  app.use(createCorsMiddleware(config))
+
   // --- Body parsing (JSON), with a small size limit as a basic abuse guard ---
   app.use(express.json({ limit: '10kb' }))
 
   // --- Sessions: server-side state in MongoDB, hardened cookie (Milestone 2) ---
   app.use(createSessionMiddleware(config))
+
+  // --- CSRF (Milestone 2): session-bound tokens; needs the session above,
+  // and must run before every route so no unsafe request skips it ---
+  app.use(createCsrfProtection(config))
 
   // --- Health endpoint (prefix confirmed per docs/API_STANDARDS.md §1; behavior in §5) ---
   app.get('/api/v1/health', (_req, res) => {

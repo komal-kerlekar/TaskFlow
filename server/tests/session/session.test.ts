@@ -30,6 +30,7 @@ function buildConfig(nodeEnv: 'development' | 'production'): AppConfig {
     nodeEnv,
     mongodbUri: resolveTestDatabaseUri(),
     sessionSecret: TEST_SESSION_SECRET,
+    clientUrl: 'http://localhost:5173',
   }
 }
 
@@ -162,8 +163,11 @@ describe('session middleware', () => {
 
     expect(res.status).toBe(200)
     expect(res.body).toMatchObject({ status: 'ok', database: { status: 'connected' } })
-    // The session middleware is mounted but the health endpoint never
-    // modifies the session, so no cookie is issued.
-    expect(setCookieHeader(res)).toHaveLength(0)
+    // Since the CSRF milestone the CSRF middleware issues a session-bound
+    // token on every safe request, so the response now carries both the
+    // HTTP-only session cookie and the readable CSRF cookie.
+    const cookies = setCookieHeader(res)
+    expect(cookies.some((cookie) => cookie.startsWith('taskflow.sid='))).toBe(true)
+    expect(cookies.some((cookie) => cookie.startsWith('taskflow.csrf='))).toBe(true)
   })
 })

@@ -94,7 +94,7 @@ This is a proposed target structure. Create directories and files only when the 
 6. Model/database operation is performed as needed.
 7. Result returns through controller using consistent response/error conventions.
 
-Current middleware order in `createApp` (Phase 3, Milestone 2): request logging → security headers → JSON body parsing → session middleware → routes (the health endpoint today) → not-found handler → centralized error handler. Later Milestone 2 tasks add cross-cutting middleware (CSRF, CORS) within this pipeline.
+Current middleware order in `createApp` (Phase 3, Milestone 2 — CSRF and CORS): request logging → security headers → CORS (answers preflight `OPTIONS` with 204 and short-circuits before body parsing and sessions) → JSON body parsing → session middleware → CSRF (needs the session; validates unsafe requests before any route) → routes (the health endpoint today) → not-found handler → centralized error handler.
 
 ## 7. Environment separation
 - Development, test, and production configuration should be separated.
@@ -121,6 +121,12 @@ AI functionality should be encapsulated behind a service/module. API keys must r
 - Sessions are server-side: the cookie carries only the signed session ID (`taskflow.sid`); session data lives in MongoDB. JWT-based authentication was rejected in favor of this model (ADR-008).
 - Storage is a `connect-mongo` store that reuses the existing Mongoose connection via `mongoose.connection.getClient()`. There is exactly one database connection: sessions land in whichever database Mongoose is connected to (`taskflow` in development, `taskflow_test` in tests).
 - Cookie configuration: HTTP-only, SameSite=Lax, Path=/, 7-day lifetime, `Secure` in production only, signed with `SESSION_SECRET`. `resave`, `saveUninitialized`, and `rolling` are all disabled.
-- Session data is kept to the minimum: only `userId` (a string) is planned, declared via TypeScript session-data augmentation in `server/src/types/express-session.d.ts`. No user object is stored in the session, so permission changes and account deletion take effect on the next request.
+- Session data is kept to the minimum: only `userId` (a string, written at login) and `csrfToken` (the session-bound CSRF token, written on the first safe request) are declared via TypeScript session-data augmentation in `server/src/types/express-session.d.ts`. No user object is stored in the session, so permission changes and account deletion take effect on the next request.
 - The session middleware is created by a factory (`server/src/middleware/session.ts`) and mounted in `createApp` after body parsing and before routes.
 - Known limitations: sessions share the application database (acceptable at this scale; a dedicated store is a deployment-time consideration); production behind a TLS-terminating reverse proxy requires Express `trust proxy` configuration before secure cookies are emitted.
+
+## 12. CSRF and CORS architecture (Phase 3, Milestone 2)
+- Two cross-cutting middleware factories: `server/src/middleware/cors.ts` (restricted to the single approved origin) and `server/src/middleware/csrf.ts` (session-bound tokens). Their exact placement in `createApp` is documented in §6; both are exported factories so tests can exercise them independently of the real app.
+- `CLIENT_URL` is validated at startup (`server/src/config.ts`): origin only — scheme + host + port, no path/query/fragment/credentials. There is deliberately no origin-list system: one frontend origin, one configuration value. Missing values default to `http://localhost:5173` in development and fail fast in production.
+- The authoritative CSRF token lives in the session; the readable `taskflow.csrf` cookie only transports it to frontend JavaScript. The threat model, token lifecycle, and known limitations are documented in `docs/SECURITY.md` §5.
+- Deployment assumptions: frontend and backend are expected on the same *site* — subdomains of one registrable domain (e.g. `app.example.com` + `api.example.com`) or different ports on localhost. Cookies ignore ports, so local development across ports behaves like same-host; `SameSite=Lax` is site-scoped, so same-site subdomains still receive the cookies. The CSRF cookie is host-only: reading it from JavaScript requires the frontend to be served from the API's host (satisfied by a reverse-proxy, same-origin arrangement). HTTPS is required in production for `Secure` cookies; Express `trust proxy` stays unconfigured until a deployment topology is approved.

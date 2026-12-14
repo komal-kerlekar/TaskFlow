@@ -5,10 +5,17 @@ export interface AppConfig {
   nodeEnv: 'development' | 'production'
   mongodbUri: string
   sessionSecret: string
+  clientUrl: string
 }
 
 /** The result of validating SESSION_SECRET: either the value or an error. */
 type SessionSecretResult = { secret: string } | { error: string }
+
+/** The result of validating CLIENT_URL: either the value or an error. */
+type ClientUrlResult = { clientUrl: string } | { error: string }
+
+/** Frontend origin used in development when CLIENT_URL is not set (Vite's default port). */
+export const DEFAULT_CLIENT_URL_DEVELOPMENT = 'http://localhost:5173'
 
 /** Minimum length for the session-signing secret (characters). */
 export const SESSION_SECRET_MIN_LENGTH = 32
@@ -39,6 +46,59 @@ export function resolveSessionSecret(raw: string | undefined): SessionSecretResu
 function fail(message: string): never {
   console.error(`[config] ${message}`)
   process.exit(1)
+}
+
+/**
+ * Validate CLIENT_URL — the single frontend origin that CORS will allow.
+ *
+ * The value must be an ORIGIN: scheme + host (+ port) only. A path,
+ * query, fragment, or embedded credentials make it a different kind of
+ * URL and are rejected. The normalized `URL.origin` is returned, so
+ * trailing slashes and host casing cannot cause spurious origin mismatches.
+ *
+ * Required in production; in development a missing (or blank) value falls
+ * back to the Vite dev-server origin — the same "dev default" pattern
+ * NODE_ENV already uses. Unlike SESSION_SECRET this is not a secret, so a
+ * development default is safe. Error messages state the rule and never
+ * echo the received value (it could contain credentials).
+ */
+export function resolveClientUrl(
+  raw: string | undefined,
+  nodeEnv: 'development' | 'production',
+): ClientUrlResult {
+  const isMissing = raw === undefined || raw.trim() === ''
+  if (isMissing) {
+    if (nodeEnv === 'production') {
+      return {
+        error:
+          'CLIENT_URL is not set. It is required in production and must be the frontend origin ' +
+          '(for example https://app.example.com).',
+      }
+    }
+    return { clientUrl: DEFAULT_CLIENT_URL_DEVELOPMENT }
+  }
+
+  let url: URL
+  try {
+    url = new URL(raw)
+  } catch {
+    return { error: 'CLIENT_URL must be a valid origin URL (for example http://localhost:5173).' }
+  }
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return { error: 'CLIENT_URL must start with "http://" or "https://".' }
+  }
+  if (url.username !== '' || url.password !== '') {
+    return { error: 'CLIENT_URL must not contain credentials.' }
+  }
+  if ((url.pathname !== '/' && url.pathname !== '') || url.search !== '' || url.hash !== '') {
+    return {
+      error:
+        'CLIENT_URL must be an origin only — no path, query, or fragment ' +
+        '(for example http://localhost:5173).',
+    }
+  }
+  return { clientUrl: url.origin }
 }
 
 /**
@@ -87,5 +147,16 @@ export function loadConfig(): AppConfig {
     fail(sessionSecretResult.error)
   }
 
-  return { port, nodeEnv, mongodbUri: rawMongodbUri, sessionSecret: sessionSecretResult.secret }
+  const clientUrlResult = resolveClientUrl(process.env.CLIENT_URL, nodeEnv)
+  if ('error' in clientUrlResult) {
+    fail(clientUrlResult.error)
+  }
+
+  return {
+    port,
+    nodeEnv,
+    mongodbUri: rawMongodbUri,
+    sessionSecret: sessionSecretResult.secret,
+    clientUrl: clientUrlResult.clientUrl,
+  }
 }

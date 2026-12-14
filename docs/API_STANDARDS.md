@@ -43,7 +43,7 @@ Status code conventions:
 - `201` — resource created
 - `400` — invalid request (malformed JSON or invalid input)
 - `401` — authentication required or credentials invalid
-- `403` — authenticated but not allowed
+- `403` — not allowed (authorization denied, or a missing/invalid CSRF token)
 - `404` — resource not found
 - `409` — conflict (for example, duplicate data)
 - `413` — request body too large
@@ -92,3 +92,9 @@ Each API feature should document:
 - Test cases
 
 Use an API testing tool during development. An API documentation standard/tool may be selected later if useful.
+
+## 10. Cross-origin and CSRF rules
+- CORS allows exactly one origin: `CLIENT_URL` (validated at startup; origin only, no wildcard, no reflection of other origins). Credentialed requests are enabled for that origin; allowed methods are `GET, HEAD, POST, PUT, PATCH, DELETE` and allowed request headers are `Content-Type` and `X-CSRF-Token`. Preflight `OPTIONS` requests are answered with `204` by middleware before routing. Full policy: `docs/ARCHITECTURE.md` §12.
+- Every unsafe request (`POST`, `PUT`, `PATCH`, `DELETE`) must carry the `X-CSRF-Token` header whose value equals the token stored in the current server-side session. Clients obtain the token from the readable `taskflow.csrf` cookie that safe responses set. Rejections use `403` with the standard error shape: `{ "error": { "message": "CSRF token missing or invalid" } }`.
+- Safe requests (`GET`, `HEAD`, `OPTIONS`) never require a token; they may receive one.
+- CORS is not a CSRF defense: token validation runs for every unsafe request regardless of the request's origin.
