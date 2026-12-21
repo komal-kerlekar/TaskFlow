@@ -1,10 +1,14 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AppLayout } from '../layouts/AppLayout.tsx'
+import { LoginPage } from '../pages/LoginPage.tsx'
 import { NotFoundPage } from '../pages/NotFoundPage.tsx'
 import { OverviewPage } from '../pages/OverviewPage.tsx'
 import { ProjectsPage } from '../pages/ProjectsPage.tsx'
+import { RegisterPage } from '../pages/RegisterPage.tsx'
 import { SettingsPage } from '../pages/SettingsPage.tsx'
 import { TasksPage } from '../pages/TasksPage.tsx'
+import { RedirectIfAuthenticated } from './RedirectIfAuthenticated.tsx'
+import { RequireAuth } from './RequireAuth.tsx'
 
 /**
  * Route definitions, separate from the router so they can be rendered
@@ -14,22 +18,40 @@ export function AppRoutes() {
   return (
     <Routes>
       {/*
-       * Application shell routes — the future protected area.
-       * When authentication lands in Phase 3, a RequireAuth guard wraps
-       * this layout. No auth logic exists yet, by design.
+       * Protected area — the session is restored before the router mounts
+       * (App gates on restoreStatus), so RequireAuth only has to redirect
+       * signed-out visitors, keeping their destination in location.state.
        */}
-      <Route element={<AppLayout />}>
-        <Route index element={<OverviewPage />} />
-        <Route path="projects" element={<ProjectsPage />} />
-        <Route path="tasks" element={<TasksPage />} />
-        <Route path="settings" element={<SettingsPage />} />
-        <Route path="*" element={<NotFoundPage />} />
+      <Route element={<RequireAuth />}>
+        <Route element={<AppLayout />}>
+          <Route index element={<OverviewPage />} />
+          <Route path="projects" element={<ProjectsPage />} />
+          <Route path="tasks" element={<TasksPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
       </Route>
 
       {/*
-       * Public routes (Phase 3: /login and /register) will be added here,
-       * outside the application shell.
+       * Public routes — outside the application shell. Signed-in visitors
+       * are redirected away by RedirectIfAuthenticated.
        */}
+      <Route
+        path="/login"
+        element={
+          <RedirectIfAuthenticated>
+            <LoginPage />
+          </RedirectIfAuthenticated>
+        }
+      />
+      <Route
+        path="/register"
+        element={
+          <RedirectIfAuthenticated>
+            <RegisterPage />
+          </RedirectIfAuthenticated>
+        }
+      />
     </Routes>
   )
 }

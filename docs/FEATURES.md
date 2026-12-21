@@ -14,7 +14,7 @@ MVP scope and deferrals are recorded in `docs/PHASE_0_FINAL_DECISIONS.md`; featu
 - Authentication-protected routes
 - Backend authorization checks
 
-**Implementation status (Phase 3):** Milestone 1 (user foundation) and Milestone 2 complete — sessions, authentication APIs (registration with auto-login, login, logout, current user), CSRF protection, restricted CORS, and authentication rate limiting. Planned: Milestone 3 (frontend authentication), Milestone 4 (Google OIDC sign-in — part of MVP scope per ADR-008). Deferred beyond MVP, not cancelled: mandatory email verification (ADR-008).
+**Implementation status (Phase 3):** Milestones 1–3 complete — Milestone 1: user foundation and password security; Milestone 2: sessions, authentication APIs (registration with auto-login, login, logout, current user), CSRF protection, restricted CORS, and authentication rate limiting; Milestone 3: frontend authentication (Redux Toolkit state, login and registration screens, protected routes, session restoration, logout, sidebar identity — ADR-011). Planned: Milestone 4 (Google OIDC sign-in — part of MVP scope per ADR-008). Deferred beyond MVP, not cancelled: mandatory email verification (ADR-008).
 
 ## 2. Workspaces
 - Create, rename, and manage workspaces

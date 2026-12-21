@@ -35,8 +35,8 @@ This roadmap is an overview. Work proceeds one small task at a time with develop
 ## Phase 3 — Authentication and account foundation
 **In progress — delivered as four approved milestones (ADR-008).**
 - **Milestone 1 — User foundation and password security: complete (2026-12-02).** User model, email normalization and uniqueness, input validation, Argon2id hashing and verification, user service, backend tests.
-- Milestone 2 — Session and backend authentication: Express Session, MongoDB session store, secure cookies, registration/login/logout/current-user APIs, CSRF protection, rate limiting, CORS, backend authentication tests.
-- Milestone 3 — Frontend authentication: Redux Toolkit authentication state, authentication initialization, login and registration screens, protected routes, backend session integration, logout, loading and error states.
+- **Milestone 2 — Session and backend authentication: complete (2026-12-14).** Express Session, MongoDB session store, secure cookies, registration/login/logout/current-user APIs, CSRF protection, rate limiting, CORS, backend authentication tests.
+- **Milestone 3 — Frontend authentication: complete (2026-12-21).** Redux Toolkit authentication state, authentication initialization, login and registration screens, protected routes, backend session integration, logout, loading and error states, sidebar identity (ADR-011).
 - Milestone 4 — Google OIDC sign-in (part of MVP scope per ADR-008): configuration, OIDC flow, identity validation, account creation and linking, session establishment, tests.
 - Carried across milestones: authentication/session strategy (ADR-008), logout behavior, protected routes, authorization foundations, and a final security review.
 

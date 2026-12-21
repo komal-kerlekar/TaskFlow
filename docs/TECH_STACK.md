@@ -54,13 +54,12 @@ Schema definitions, model operations, indexes, and database interaction. Use app
 ## Testing
 
 ### Vitest
-Test runner for backend tests (ADR-009), chosen for native TypeScript/ESM support and compatibility with the Vite toolchain. Run with `npm test` in `server/`; tests use a dedicated local `taskflow_test` MongoDB database (see `docs/TESTING.md`).
+Test runner for backend tests (ADR-009) and — since Milestone 3 — frontend tests (ADR-011), chosen for native TypeScript/ESM support and compatibility with the Vite toolchain. Backend: run with `npm test` in `server/`; tests use a dedicated local `taskflow_test` MongoDB database (see `docs/TESTING.md` §6). Frontend: run with `npm test` in `client/`; component tests use React Testing Library + user-event under jsdom (see `docs/TESTING.md` §7).
 
 ## Planned technologies (not yet approved for implementation)
 - Socket.IO: real-time collaboration and notifications
 - Recharts: analytics visualizations
 - Cloudinary or similar: attachment storage
-- Frontend component test tooling: select when component tests are introduced
 - Docker: later development/deployment convenience
 - GitHub Actions: later CI automation
 - LLM provider/LangGraph: evaluate for AI assistant after core product is working

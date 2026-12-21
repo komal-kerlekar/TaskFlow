@@ -20,7 +20,7 @@ TaskFlow is a modern, collaborative project-management SaaS application for orga
 - Future real-time features: Socket.IO
 - Future charts: Recharts
 - Future file storage: Cloudinary or another approved storage provider
-- Testing: Vitest for backend tests; frontend test tooling selected when needed
+- Testing: Vitest for backend and frontend tests; React Testing Library + user-event for component tests (ADR-011)
 - Deployment: hosting providers chosen and verified when deployment phase begins
 
 See `docs/TECH_STACK.md` for details and rationale.
@@ -54,4 +54,4 @@ See `docs/TECH_STACK.md` for details and rationale.
 - Phase 1 complete (2026-11-26): repository, React/TypeScript/Vite frontend, Tailwind CSS, Express/TypeScript backend foundation.
 - Phase 2 complete (2026-11-29): environment validation, MongoDB connection, health endpoint, logging, graceful-shutdown handlers.
 - Phase 4 complete (2026-11-29): design tokens, UI primitives, routing, application shell, placeholder pages (light theme).
-- Phase 3 in progress: Milestone 1 complete (2026-12-02) — user model, Zod validation, Argon2id password hashing, user service, backend tests. Milestones 2–4 (sessions and auth APIs, frontend authentication, Google OIDC) not started.
+- Phase 3 in progress: Milestones 1–3 complete — Milestone 1 (2026-12-02) user foundation and password security; Milestone 2 (2026-12-14) sessions, authentication APIs, CSRF/CORS, rate limiting; Milestone 3 (2026-12-21) frontend authentication with Redux Toolkit, login/registration, protected routes, logout, and frontend tests (ADR-011). Milestone 4 (Google OIDC) not started.

@@ -67,8 +67,10 @@ TaskFlow/
 │       ├── features/         # domain-specific features
 │       ├── hooks/
 │       ├── layouts/
+│       ├── pages/            # route-level screens (login, register, …)
 │       ├── services/         # API client and service utilities
 │       ├── store/            # Redux store and shared state
+│       ├── test/             # frontend test setup and render helpers
 │       ├── types/
 │       └── utils/
 └── server/
@@ -131,3 +133,12 @@ AI functionality should be encapsulated behind a service/module. API keys must r
 - `CLIENT_URL` is validated at startup (`server/src/config.ts`): origin only — scheme + host + port, no path/query/fragment/credentials. There is deliberately no origin-list system: one frontend origin, one configuration value. Missing values default to `http://localhost:5173` in development and fail fast in production.
 - The authoritative CSRF token lives in the session; the readable `taskflow.csrf` cookie only transports it to frontend JavaScript. The threat model, token lifecycle, and known limitations are documented in `docs/SECURITY.md` §5.
 - Deployment assumptions: frontend and backend are expected on the same *site* — subdomains of one registrable domain (e.g. `app.example.com` + `api.example.com`) or different ports on localhost. Cookies ignore ports, so local development across ports behaves like same-host; `SameSite=Lax` is site-scoped, so same-site subdomains still receive the cookies. The CSRF cookie is host-only: reading it from JavaScript requires the frontend to be served from the API's host (satisfied by a reverse-proxy, same-origin arrangement). HTTPS is required in production for `Secure` cookies; Express `trust proxy` stays unconfigured until a deployment topology is approved.
+
+## 13. Frontend authentication architecture (Milestone 3)
+Authentication flows through strict layers, one direction only (decisions in ADR-011; state philosophy in ADR-004):
+- **Service layer** (`client/src/services/`): `api.ts` owns the fetch envelope — relative `/api/v1` URLs, `credentials: 'include'`, `X-CSRF-Token` echoed from the `taskflow.csrf` cookie on unsafe methods only, `204 → undefined`, error envelope → `ApiError` (with `retryAfter`), network failures left raw. `authApi.ts` exposes exactly four functions: `register`, `login`, `logout`, `me`.
+- **State** (`client/src/store/`): the `auth` slice holds `{ user: SafeUser | null, restoreStatus }` plus the four thunks; `RootState = { auth }`; typed hooks in `store/hooks.ts`. The store also installs the DevTools action sanitizer that redacts passwords from `login`/`register` action logs (`store/index.ts`).
+- **Boot gate** (`client/src/App.tsx`): dispatches `restoreSession` once on mount and renders Spinner / ErrorState + Retry / the router according to `restoreStatus`, so no route logic runs before the session is known.
+- **Routes** (`client/src/app/`): pathless `RequireAuth` wraps the app shell and preserves deep links via `location.state.from`; `RedirectIfAuthenticated` wraps `/login` and `/register`; the 404 route stays inside the shell. Both guards are navigation UX only — the backend authorizes every protected request.
+- **Pages** (`client/src/pages/`): login and registration forms keep all form and credential state local; `authForm.ts` holds the pure validation/error-mapping helpers that mirror the backend Zod schemas.
+- **Layouts** (`client/src/layouts/Sidebar.tsx`): renders the signed-in identity from Redux and dispatches `logout`, applying the D5 outcomes — clear and redirect on `204`/`401`/`403`, retain the user and show a client-safe error on network/`5xx`.
