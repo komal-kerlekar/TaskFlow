@@ -60,8 +60,12 @@ export function isDuplicateEmailError(error: unknown): boolean {
   return typeof keyPattern === 'object' && keyPattern !== null && 'email' in keyPattern
 }
 
-/** Project a document down to the safe shape — no hash, no internal fields. */
-function toSafeUser(user: UserDocument): SafeUser {
+/**
+ * Project a document down to the safe shape — no hash, no internal fields.
+ * Exported in Milestone 4.2 so the Google callback returns the exact same
+ * `{ user }` envelope as password login from this one mapping.
+ */
+export function toSafeUser(user: UserDocument): SafeUser {
   return {
     _id: user._id.toString(),
     displayName: user.displayName,

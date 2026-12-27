@@ -6,6 +6,15 @@ export interface AppConfig {
   mongodbUri: string
   sessionSecret: string
   clientUrl: string
+  /** Google OIDC configuration; undefined when Google sign-in is disabled (development only). */
+  google?: GoogleConfig
+}
+
+/** Validated Google OIDC configuration (all three values present and valid). */
+export interface GoogleConfig {
+  clientId: string
+  clientSecret: string
+  redirectUri: string
 }
 
 /** The result of validating SESSION_SECRET: either the value or an error. */
@@ -13,6 +22,21 @@ type SessionSecretResult = { secret: string } | { error: string }
 
 /** The result of validating CLIENT_URL: either the value or an error. */
 type ClientUrlResult = { clientUrl: string } | { error: string }
+
+/**
+ * The result of resolving Google configuration:
+ * - `{ google: GoogleConfig }`   — feature enabled (all three values valid),
+ * - `{ google: undefined }`      — development only, nothing set: feature disabled,
+ * - `{ error: string }`          — invalid or incomplete configuration.
+ */
+export type GoogleConfigResult = { google: GoogleConfig } | { google: undefined } | { error: string }
+
+/**
+ * The fixed path Google redirects to after authorization. GOOGLE_REDIRECT_URI
+ * must end with exactly this path, so a mismatch between Google Cloud Console
+ * and our route fails at server startup instead of at the first sign-in.
+ */
+export const GOOGLE_CALLBACK_PATH = '/api/v1/auth/google/callback'
 
 /** Frontend origin used in development when CLIENT_URL is not set (Vite's default port). */
 export const DEFAULT_CLIENT_URL_DEVELOPMENT = 'http://localhost:5173'
@@ -102,6 +126,98 @@ export function resolveClientUrl(
 }
 
 /**
+ * Validate Google OIDC configuration (Milestone 4.1).
+ *
+ * Rules:
+ * - All three variables (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+ *   GOOGLE_REDIRECT_URI) must be present and valid when the feature is on.
+ * - Development: all three absent (or blank) disables the feature — the
+ *   server starts and Google sign-in simply does not exist. A *partial* set
+ *   is an error in every environment: a typo must not silently disable the
+ *   feature.
+ * - Production: all three are required; missing configuration fails fast.
+ * - The redirect URI must be the exact callback URL Google may redirect to:
+ *   absolute http(s) URL, no credentials, no query, no fragment, and the
+ *   path must be exactly GOOGLE_CALLBACK_PATH; https is required in
+ *   production.
+ * - Values are trimmed (accidental whitespace is tolerated). Error messages
+ *   state the rule and name variables, but never echo a value — the client
+ *   secret must never be printed.
+ * - The trimmed raw redirect URI is stored rather than a normalized
+ *   `URL.toString()`: Google compares the redirect_uri sent at authorization
+ *   time byte-for-byte with the Console registration, so normalization could
+ *   break an otherwise valid match.
+ */
+export function resolveGoogleConfig(
+  raw: {
+    clientId: string | undefined
+    clientSecret: string | undefined
+    redirectUri: string | undefined
+  },
+  nodeEnv: 'development' | 'production',
+): GoogleConfigResult {
+  const clientId = raw.clientId?.trim() ?? ''
+  const clientSecret = raw.clientSecret?.trim() ?? ''
+  const redirectUri = raw.redirectUri?.trim() ?? ''
+
+  const missing: string[] = []
+  if (clientId === '') missing.push('GOOGLE_CLIENT_ID')
+  if (clientSecret === '') missing.push('GOOGLE_CLIENT_SECRET')
+  if (redirectUri === '') missing.push('GOOGLE_REDIRECT_URI')
+
+  if (missing.length === 3) {
+    if (nodeEnv === 'production') {
+      return {
+        error:
+          'GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI are not set. ' +
+          'Google sign-in is required in production — create OAuth client credentials in ' +
+          'Google Cloud Console and set all three.',
+      }
+    }
+    return { google: undefined }
+  }
+  if (missing.length > 0) {
+    return {
+      error:
+        `Google sign-in configuration is incomplete: ${missing.join(', ')} missing. ` +
+        'Set all three GOOGLE_* variables or none.',
+    }
+  }
+
+  let url: URL
+  try {
+    url = new URL(redirectUri)
+  } catch {
+    return {
+      error:
+        `GOOGLE_REDIRECT_URI must be an absolute URL (for example http://localhost:3000${GOOGLE_CALLBACK_PATH}).`,
+    }
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return { error: 'GOOGLE_REDIRECT_URI must start with "http://" or "https://".' }
+  }
+  if (url.username !== '' || url.password !== '') {
+    return { error: 'GOOGLE_REDIRECT_URI must not contain credentials.' }
+  }
+  if (url.search !== '') {
+    return { error: 'GOOGLE_REDIRECT_URI must not contain a query string.' }
+  }
+  if (url.hash !== '') {
+    return { error: 'GOOGLE_REDIRECT_URI must not contain a fragment (#).' }
+  }
+  if (url.pathname !== GOOGLE_CALLBACK_PATH) {
+    return {
+      error: `GOOGLE_REDIRECT_URI path must be exactly "${GOOGLE_CALLBACK_PATH}" (the path Google redirects to).`,
+    }
+  }
+  if (nodeEnv === 'production' && url.protocol !== 'https:') {
+    return { error: 'GOOGLE_REDIRECT_URI must use "https://" in production.' }
+  }
+
+  return { google: { clientId, clientSecret, redirectUri } }
+}
+
+/**
  * Load environment variables (from .env if present, without overriding
  * variables already set in the system environment) and validate them.
  * The server never starts with missing or invalid configuration.
@@ -152,11 +268,24 @@ export function loadConfig(): AppConfig {
     fail(clientUrlResult.error)
   }
 
+  const googleResult = resolveGoogleConfig(
+    {
+      clientId: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      redirectUri: process.env.GOOGLE_REDIRECT_URI,
+    },
+    nodeEnv,
+  )
+  if ('error' in googleResult) {
+    fail(googleResult.error)
+  }
+
   return {
     port,
     nodeEnv,
     mongodbUri: rawMongodbUri,
     sessionSecret: sessionSecretResult.secret,
     clientUrl: clientUrlResult.clientUrl,
+    google: googleResult.google,
   }
 }

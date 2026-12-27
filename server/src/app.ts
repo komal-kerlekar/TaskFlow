@@ -1,10 +1,21 @@
 import express, { type NextFunction, type Request, type Response } from 'express'
+import type { CustomFetch } from 'openid-client'
 import type { AppConfig } from './config.js'
 import { getDatabaseStatus } from './db.js'
 import { createCorsMiddleware } from './middleware/cors.js'
 import { createCsrfProtection } from './middleware/csrf.js'
 import { createSessionMiddleware } from './middleware/session.js'
 import { createAuthRouter } from './modules/auth/auth.routes.js'
+import { createGoogleAuthRouter } from './modules/auth/google.routes.js'
+
+/**
+ * Optional injection points for tests (Milestone 4.2). Production calls
+ * `createApp(config)` and uses the platform's global fetch.
+ */
+export interface AppDeps {
+  /** Offline fetch implementation for Google OIDC discovery/token/JWKS. */
+  googleFetchFn?: CustomFetch
+}
 
 /** Basic security headers — implemented directly to avoid extra dependencies at this stage. */
 function securityHeaders(_req: Request, res: Response, next: NextFunction): void {
@@ -39,7 +50,7 @@ function getErrorStatus(err: unknown): number {
  * Build the Express application (middleware + routes + error handling).
  * This file never calls listen() — see server.ts for startup.
  */
-export function createApp(config: AppConfig) {
+export function createApp(config: AppConfig, deps: AppDeps = {}) {
   const app = express()
 
   // --- Request logging (first, so every request — including errors — is logged) ---
@@ -66,6 +77,13 @@ export function createApp(config: AppConfig) {
   // --- Authentication APIs (Milestone 2.4): after CSRF (unsafe auth
   // requests carry a token) and before health/404 ---
   app.use('/api/v1/auth', createAuthRouter(config))
+
+  // --- Google sign-in (Milestone 4.2): mounted only when GOOGLE_*
+  // configuration exists. In development without configuration the
+  // routes do not exist at all and answer the standard 404 below ---
+  if (config.google !== undefined) {
+    app.use('/api/v1/auth', createGoogleAuthRouter(config, { fetchFn: deps.googleFetchFn }))
+  }
 
   // --- Health endpoint (prefix confirmed per docs/API_STANDARDS.md §1; behavior in §5) ---
   app.get('/api/v1/health', (_req, res) => {

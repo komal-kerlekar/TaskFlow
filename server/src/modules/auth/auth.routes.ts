@@ -55,14 +55,18 @@ const REGISTER_MAX_ATTEMPTS = 10
 /** The one body every failed login returns (docs/API_STANDARDS.md §11). */
 const LOGIN_FAILURE_BODY = { error: { message: 'Invalid email or password' } } as const
 
-/** The one body every unauthenticated /me call returns. */
-const UNAUTHENTICATED_BODY = { error: { message: 'Authentication required' } } as const
+/**
+ * The one body every unauthenticated /me-style call returns. Exported in
+ * Milestone 4.3 so the Google link start endpoint answers identically.
+ */
+export const UNAUTHENTICATED_BODY = { error: { message: 'Authentication required' } } as const
 
 /**
  * Standard 400 body with field-level details (approved M2.4 decision):
  * `{ error: { message, details: [{ path, message }] } }`.
+ * Exported in Milestone 4.3 for the link start endpoint's validation.
  */
-function validationErrorBody(error: z.ZodError): {
+export function validationErrorBody(error: z.ZodError): {
   error: { message: string; details: Array<{ path: string; message: string }> }
 } {
   return {
@@ -122,9 +126,10 @@ function clearAuthCookies(res: Response, config: AppConfig): void {
  * Shared post-credential step for login AND registration: regenerate the
  * session, then write the fresh privileges and a fresh CSRF token
  * (approved M2.4 decision — registration auto-login follows the exact
- * same lifecycle as login).
+ * same lifecycle as login). Exported in Milestone 4.2 so the Google OIDC
+ * callback reuses the identical session-fixation protection.
  */
-async function startAuthenticatedSession(
+export async function startAuthenticatedSession(
   req: Request,
   res: Response,
   config: AppConfig,
