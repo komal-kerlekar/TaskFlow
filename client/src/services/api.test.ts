@@ -188,4 +188,39 @@ describe('request', () => {
     expect(apiError.message).toBe('Request failed with status 429')
     expect(apiError.retryAfter).toBe(12)
   })
+
+  it('merges caller-supplied headers with the built-in ones', async () => {
+    setCsrfCookie('abc123')
+    fetchMock.mockResolvedValue(jsonResponse(200, { authorizationUrl: 'https://example.test' }))
+
+    await request('/auth/google/link', {
+      method: 'POST',
+      body: { password: 'x' },
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    })
+
+    const [, init] = fetchMock.mock.calls[0]
+    expect(init?.headers).toEqual({
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': 'abc123',
+      'X-Requested-With': 'XMLHttpRequest',
+    })
+  })
+
+  it('keeps the built-in headers authoritative over conflicting caller headers', async () => {
+    setCsrfCookie('abc123')
+    fetchMock.mockResolvedValue(jsonResponse(200, { ok: true }))
+
+    await request('/things', {
+      method: 'POST',
+      body: {},
+      headers: { 'Content-Type': 'text/plain', 'X-CSRF-Token': 'caller-token' },
+    })
+
+    const [, init] = fetchMock.mock.calls[0]
+    expect(init?.headers).toEqual({
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': 'abc123',
+    })
+  })
 })

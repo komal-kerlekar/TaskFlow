@@ -28,3 +28,24 @@ export function logout(): Promise<undefined> {
 export function me(): Promise<SafeUser> {
   return request<SafeUser>('/auth/me')
 }
+
+/** Success body of POST /api/v1/auth/google/link for an XHR start (Milestone 4.4). */
+export interface GoogleLinkStart {
+  authorizationUrl: string
+}
+
+/**
+ * POST /api/v1/auth/google/link — starts linking Google to the signed-in
+ * account (Milestone 4.4). The X-Requested-With marker selects the
+ * server's JSON variant (200 `{ authorizationUrl }` instead of a 302 a
+ * fetch could not read); the caller performs the real navigation to
+ * Google itself. Errors (401 wrong password, 409 already linked, 429, …)
+ * arrive as the standard ApiError envelope.
+ */
+export function startGoogleLink(password: string): Promise<GoogleLinkStart> {
+  return request<GoogleLinkStart>('/auth/google/link', {
+    method: 'POST',
+    body: { password },
+    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+  })
+}

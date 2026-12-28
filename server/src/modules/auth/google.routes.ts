@@ -75,6 +75,13 @@ import { findUserById } from '../users/user.service.js'
  *   binding to match the current session before any token exchange.
  * - Linking writes only `googleId`, via a conditional update that never
  *   overwrites an existing identity; success answers `?linked=1`.
+ *
+ * Link start response variant (approved M4.4): the link start answers
+ * 302 to Google for browser navigation, or — when the request carries
+ * `X-Requested-With: XMLHttpRequest` — 200 `{ authorizationUrl }`, so the
+ * SPA can perform the real navigation itself (a fetch cannot read a
+ * redirect's Location). The security gates and the transaction are
+ * identical for both kinds of client; only the response shape differs.
  */
 
 /** Fixed error codes handed to the frontend via `?auth=` (consumed in M4.4). */
@@ -95,6 +102,16 @@ const GOOGLE_CALLBACK_MAX_ATTEMPTS = 30
 
 /** The one body for a wrong current password at link start (Milestone 4.3). */
 const INVALID_PASSWORD_BODY = { error: { message: 'Invalid password' } } as const
+
+/**
+ * The one body when discovery fails during an XHR link start (Milestone
+ * 4.4): fixed, provider-agnostic, and shaped like every other error —
+ * the fetch client would otherwise follow the redirect fallback into the
+ * SPA's HTML and lose the message.
+ */
+const DISCOVERY_FAILED_BODY = {
+  error: { message: 'Google sign-in is temporarily unavailable. Please try again later.' },
+} as const
 
 /**
  * Fixed provider-agnostic 409 for an already-linked account (Milestone
@@ -277,18 +294,32 @@ export function createGoogleAuthRouter(
    * with the fixed google-failed redirect (approved M4.2 behavior).
    * `purpose`/`userId` are stored in the transaction so the callback can
    * branch strictly (Milestone 4.3).
+   *
+   * Response mode (Milestone 4.4, link starts only):
+   * - `redirect` (default): the browser follows a 302 to Google.
+   * - `json`: answer `200 { authorizationUrl }` instead — a fetch cannot
+   *   read a redirect's Location (it arrives as an opaque redirect), so
+   *   the SPA needs the URL to perform the real navigation itself.
+   *   Discovery failures answer the fixed 503 JSON body rather than the
+   *   `?auth=google-failed` redirect, which a fetch would follow into the
+   *   SPA's HTML.
    */
   async function beginAuthorization(
     req: Request,
     res: Response,
     purpose: TransactionPurpose,
     userId?: string,
+    responseMode: 'redirect' | 'json' = 'redirect',
   ): Promise<void> {
     let configuration: Configuration
     try {
       configuration = await getConfiguration()
     } catch (error) {
       logOAuthFailure('discovery failed', error)
+      if (responseMode === 'json') {
+        res.status(503).json(DISCOVERY_FAILED_BODY)
+        return
+      }
       redirectWithCode(res, config, 'google-failed')
       return
     }
@@ -306,6 +337,10 @@ export function createGoogleAuthRouter(
     // Persist only when everything is ready to redirect; express-session
     // saves the modified session when the response finishes.
     req.session.oauth = transaction
+    if (responseMode === 'json') {
+      res.status(200).json({ authorizationUrl: authorizationUrl.toString() })
+      return
+    }
     res.redirect(302, authorizationUrl.toString())
   }
 
@@ -323,8 +358,11 @@ export function createGoogleAuthRouter(
    * the authenticated account (Milestone 4.3). The body carries ONLY the
    * current password; the identity is the session's user, never a body
    * field (Zod strips injected userId/email).
-   * 302 to Google | 401 not signed in / wrong password | 409 already
-   * linked | 400 malformed body | 403 CSRF | 429 rate limit
+   * 302 to Google (browser navigation) | 200 `{ authorizationUrl }` when
+   * the request carries `X-Requested-With: XMLHttpRequest` (Milestone
+   * 4.4 — the SPA navigates itself) | 401 not signed in / wrong password
+   * | 409 already linked | 400 malformed body | 403 CSRF | 429 rate limit
+   * | 503 fixed JSON body when discovery fails during an XHR start
    */
   router.post('/google/link', linkStartLimiter, async (req, res) => {
     const userId = req.session.userId
@@ -358,7 +396,11 @@ export function createGoogleAuthRouter(
       return
     }
 
-    await beginAuthorization(req, res, 'link', userId)
+    // Every gate above runs for both client kinds; only the success and
+    // discovery-failure responses differ (approved M4.4 JSON variant).
+    const responseMode =
+      req.get('X-Requested-With') === 'XMLHttpRequest' ? 'json' : 'redirect'
+    await beginAuthorization(req, res, 'link', userId, responseMode)
   })
 
   /**

@@ -4,8 +4,12 @@ import type { AppConfig } from '../config.js'
 /** Methods the API exposes (explicit — never a wildcard). */
 const ALLOWED_METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']
 
-/** Request headers the frontend needs: JSON bodies and the CSRF token. */
-const ALLOWED_REQUEST_HEADERS = ['Content-Type', 'X-CSRF-Token']
+/**
+ * Request headers the frontend needs: JSON bodies, the CSRF token, and the
+ * XHR marker that selects the Google link start's JSON response (Milestone
+ * 4.4 — without it a cross-origin preflight would block that request).
+ */
+const ALLOWED_REQUEST_HEADERS = ['Content-Type', 'X-CSRF-Token', 'X-Requested-With']
 
 /** Preflight cache lifetime in seconds (10 minutes). */
 const PREFLIGHT_MAX_AGE_SECONDS = 600

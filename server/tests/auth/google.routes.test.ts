@@ -1361,7 +1361,7 @@ describe('Google account linking (Milestone 4.3)', () => {
 
     it('redirects to Google with state, nonce and S256 PKCE, bound to the session user', async () => {
       const app = createTestApp(createFixtureOidc())
-      const { browser, userId, location, state, nonce } = await startLink(app)
+      const { userId, location, state, nonce } = await startLink(app)
 
       expect(`${location.origin}${location.pathname}`).toBe(
         'https://accounts.google.com/o/oauth2/v2/auth',
@@ -1382,6 +1382,73 @@ describe('Google account linking (Milestone 4.3)', () => {
       expect(oauth.state).toBe(state)
       expect(oauth.nonce).toBe(nonce)
       expect(location.searchParams.get('code_challenge')).toBe(s256Challenge(oauth.codeVerifier))
+    })
+
+    it('answers 200 with the authorization URL for an XHR start, storing the bound transaction', async () => {
+      const app = createTestApp(createFixtureOidc())
+      const { browser, userId } = await registerLocal(app)
+
+      const res = await postAuth(app, '/google/link', browser, { password: PASSWORD })
+        .set('X-Requested-With', 'XMLHttpRequest')
+        .redirects(0)
+
+      expect(res.status).toBe(200)
+      expect(res.headers.location).toBeUndefined()
+      const location = new URL(String(res.body.authorizationUrl))
+      expect(`${location.origin}${location.pathname}`).toBe(
+        'https://accounts.google.com/o/oauth2/v2/auth',
+      )
+      expect(location.searchParams.get('redirect_uri')).toBe(FIXTURE_GOOGLE_CONFIG.redirectUri)
+      expect(location.searchParams.get('code_challenge_method')).toBe('S256')
+      expect(String(location)).not.toContain(FIXTURE_GOOGLE_CONFIG.clientSecret)
+
+      // The transaction is stored exactly as on the 302 path.
+      const oauth = await storedOauth()
+      if (oauth === undefined || typeof oauth.codeVerifier !== 'string') {
+        throw new Error('XHR link start did not store an OAuth transaction')
+      }
+      expect(oauth.purpose).toBe('link')
+      expect(oauth.userId).toBe(userId)
+      expect(oauth.state).toBe(location.searchParams.get('state'))
+      expect(oauth.nonce).toBe(location.searchParams.get('nonce'))
+      expect(location.searchParams.get('code_challenge')).toBe(s256Challenge(oauth.codeVerifier))
+    })
+
+    it('answers 503 with a fixed JSON body when discovery fails for an XHR start', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const failingFetch: CustomFetch = async () => {
+        throw new TypeError('fetch failed')
+      }
+      const app = createApp(buildConfig(), { googleFetchFn: failingFetch })
+      const { browser } = await registerLocal(app)
+
+      const res = await postAuth(app, '/google/link', browser, { password: PASSWORD })
+        .set('X-Requested-With', 'XMLHttpRequest')
+        .redirects(0)
+
+      // Never a redirect: the fetch client must get JSON it can display.
+      expect(res.status).toBe(503)
+      expect(res.headers.location).toBeUndefined()
+      expect(res.body).toEqual({
+        error: { message: 'Google sign-in is temporarily unavailable. Please try again later.' },
+      })
+      expect(await storedOauth()).toBeUndefined()
+      const logged = JSON.stringify(errorSpy.mock.calls)
+      expect(logged).toContain('OidcDiscoveryError')
+      expect(logged).not.toContain('fetch failed')
+    })
+
+    it('keeps every start gate ahead of the XHR branch (401 for a wrong password)', async () => {
+      const app = createTestApp(createFixtureOidc())
+      const { browser } = await registerLocal(app)
+
+      const res = await postAuth(app, '/google/link', browser, { password: 'not-the-password' })
+        .set('X-Requested-With', 'XMLHttpRequest')
+        .redirects(0)
+
+      expect(res.status).toBe(401)
+      expect(res.body).toEqual({ error: { message: 'Invalid password' } })
+      expect(await storedOauth()).toBeUndefined()
     })
 
     it('ignores user id and email injected in the body (session is the only identity)', async () => {

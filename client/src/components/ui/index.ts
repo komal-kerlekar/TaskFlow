@@ -1,5 +1,5 @@
 export { Badge, type BadgeVariant } from './Badge.tsx'
-export { Button, LinkButton, type ButtonSize, type ButtonVariant } from './Button.tsx'
+export { Button, ButtonLink, LinkButton, type ButtonSize, type ButtonVariant } from './Button.tsx'
 export { Card, CardHeader } from './Card.tsx'
 export { Checkbox } from './Checkbox.tsx'
 export { EmptyState } from './EmptyState.tsx'

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { describeAuthError, formatRetryAfter, validateLoginForm, validateRegisterForm } from './authForm.ts'
+import {
+  describeAuthError,
+  formatRetryAfter,
+  validateLoginForm,
+  validatePasswordField,
+  validateRegisterForm,
+} from './authForm.ts'
 
 describe('validateLoginForm', () => {
   it('requires both fields', () => {
@@ -141,5 +147,23 @@ describe('describeAuthError', () => {
 
   it('uses a generic message when the payload is missing entirely', () => {
     expect(describeAuthError(undefined).formError).toBe('Something went wrong. Please try again.')
+  })
+})
+
+describe('validatePasswordField', () => {
+  it('accepts a password within the server bounds', () => {
+    expect(validatePasswordField('correct-horse-battery')).toBeUndefined()
+  })
+
+  it('requires a value', () => {
+    expect(validatePasswordField('')).toBe('Enter your password.')
+  })
+
+  it('enforces the 8-character minimum', () => {
+    expect(validatePasswordField('short')).toBe('Password must be at least 8 characters.')
+  })
+
+  it('enforces the 128-character maximum', () => {
+    expect(validatePasswordField('x'.repeat(129))).toBe('Password must be 128 characters or fewer.')
   })
 })

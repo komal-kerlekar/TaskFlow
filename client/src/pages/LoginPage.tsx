@@ -1,9 +1,11 @@
-import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { GoogleSignInButton } from '../components/auth/GoogleSignInButton.tsx'
 import { Button, Card, Input } from '../components/ui/index.ts'
 import { login } from '../store/authSlice.ts'
 import { useAppDispatch } from '../store/hooks.ts'
 import { describeAuthError, validateLoginForm, type FieldErrors } from './authForm.ts'
+import { readOAuthResult } from './oauthResult.ts'
 
 /**
  * Sign-in page (Milestone 3 Phase 4).
@@ -29,10 +31,26 @@ function focusFirstInvalid(errors: FieldErrors): void {
 
 export function LoginPage() {
   const dispatch = useAppDispatch()
+  const location = useLocation()
+  const navigate = useNavigate()
   const [values, setValues] = useState({ email: '', password: '' })
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
-  const [formError, setFormError] = useState<string | null>(null)
+  // OAuth results (M4.4): capture the fixed failure message on first
+  // render — deriving it here keeps state updates out of effects.
+  const [formError, setFormError] = useState<string | null>(() => {
+    const landing = readOAuthResult(location.search)
+    return landing !== null && landing.kind === 'error' ? landing.message : null
+  })
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // Consume the carrier parameters once: a refresh must not replay the
+  // message, and the parameters must not travel on as the post-sign-in
+  // deep link (this replace drops the location state too, whose `from`
+  // for an OAuth landing is only ever the carrier of these parameters).
+  useEffect(() => {
+    if (readOAuthResult(location.search) === null) return
+    navigate({ pathname: location.pathname }, { replace: true })
+  }, [location, navigate])
 
   function updateField(field: 'email' | 'password', value: string): void {
     setValues((current) => ({ ...current, [field]: value }))
@@ -108,6 +126,8 @@ export function LoginPage() {
             {isSubmitting ? 'Signing in…' : 'Sign in'}
           </Button>
         </form>
+
+        <GoogleSignInButton />
 
         <p className="mt-4 text-center text-sm text-ink-secondary">
           Don't have an account?{' '}

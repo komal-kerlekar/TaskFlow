@@ -58,8 +58,12 @@ export interface RejectedAuthError {
   retryAfter?: number
 }
 
-/** Converts any thrown value into the serializable rejection payload. */
-function toAuthError(error: unknown): RejectedAuthError {
+/**
+ * Converts any thrown value into the serializable rejection payload.
+ * Exported so non-thunk callers (the Settings link form, M4.4) can feed
+ * the same errors through `describeAuthError`.
+ */
+export function toAuthError(error: unknown): RejectedAuthError {
   if (error instanceof ApiError) {
     return {
       status: error.status,

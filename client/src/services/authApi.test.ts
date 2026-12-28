@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { login, logout, me, register } from './authApi.ts'
+import { login, logout, me, register, startGoogleLink } from './authApi.ts'
 import type { SafeUser } from '../types/auth.ts'
 
 const fetchMock = vi.fn<(input: string | URL | Request, init?: RequestInit) => Promise<Response>>()
@@ -98,5 +98,37 @@ describe('authApi', () => {
     expect(error).toBeInstanceOf(Error)
     expect((error as Error).message).toBe('Authentication required')
     expect((error as { status?: number }).status).toBe(401)
+  })
+
+  it('startGoogleLink posts only the password with the XHR marker and CSRF header', async () => {
+    document.cookie = 'taskflow.csrf=abc123; path=/'
+    const authorizationUrl = 'https://accounts.google.com/o/oauth2/v2/auth?state=abc'
+    fetchMock.mockResolvedValue(jsonResponse(200, { authorizationUrl }))
+
+    const result = await startGoogleLink('correct-horse-battery')
+
+    expect(result).toEqual({ authorizationUrl })
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/v1/auth/google/link')
+    expect(init?.method).toBe('POST')
+    expect(init?.credentials).toBe('include')
+    expect(init?.body).toBe(JSON.stringify({ password: 'correct-horse-battery' }))
+    expect(init?.headers).toEqual({
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': 'abc123',
+      'X-Requested-With': 'XMLHttpRequest',
+    })
+  })
+
+  it('startGoogleLink surfaces the server error envelope (409 already linked)', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(409, { error: { message: 'Account already linked' } }),
+    )
+
+    const error = await startGoogleLink('correct-horse-battery').catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toBe('Account already linked')
+    expect((error as { status?: number }).status).toBe(409)
   })
 })

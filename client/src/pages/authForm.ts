@@ -91,6 +91,15 @@ export function validateRegisterForm(values: RegisterInput): FieldErrors {
   return errors
 }
 
+/**
+ * Client-side pre-check for a lone password field (Google account link
+ * form, Milestone 4.4). Same server-mirrored bounds as the other forms;
+ * the server stays the authority.
+ */
+export function validatePasswordField(value: string): string | undefined {
+  return validatePassword(value)
+}
+
 /** Human-readable wait derived from the Retry-After header (whole seconds). */
 export function formatRetryAfter(seconds: number): string {
   if (seconds < 60) return `${seconds} second${seconds === 1 ? '' : 's'}`

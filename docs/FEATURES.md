@@ -9,12 +9,14 @@ MVP scope and deferrals are recorded in `docs/PHASE_0_FINAL_DECISIONS.md`; featu
 - Registration and sign-in
 - Secure password hashing
 - Logout and session/token handling
+- Google OIDC sign-in (part of MVP scope per ADR-008; ADR-012)
+- Google account linking — attach a Google identity to an existing password account after confirming the current password; no unlinking in the MVP scope
 - Basic account profile (view account details, edit display name); broader settings post-MVP
 - Password reset flow — deferred until email delivery is configured (post-MVP)
 - Authentication-protected routes
 - Backend authorization checks
 
-**Implementation status (Phase 3):** Milestones 1–3 complete — Milestone 1: user foundation and password security; Milestone 2: sessions, authentication APIs (registration with auto-login, login, logout, current user), CSRF protection, restricted CORS, and authentication rate limiting; Milestone 3: frontend authentication (Redux Toolkit state, login and registration screens, protected routes, session restoration, logout, sidebar identity — ADR-011). Planned: Milestone 4 (Google OIDC sign-in — part of MVP scope per ADR-008). Deferred beyond MVP, not cancelled: mandatory email verification (ADR-008).
+**Implementation status (Phase 3):** Milestones 1–4 complete — Milestone 1: user foundation and password security; Milestone 2: sessions, authentication APIs (registration with auto-login, login, logout, current user), CSRF protection, restricted CORS, and authentication rate limiting; Milestone 3: frontend authentication (Redux Toolkit state, login and registration screens, protected routes, session restoration, logout, sidebar identity — ADR-011); Milestone 4 (2026-12-27): Google OIDC sign-in (state, nonce, S256 PKCE; strict `email_verified`; no account auto-merge; `googleId` as primary identity), password-gated account linking, Google sign-in buttons on login/registration, the Settings "Google account" card, and fixed OAuth result handling on the frontend (`?auth=` failure codes and `?linked=1`, consumed once and cleaned — ADR-012). Deferred beyond MVP, not cancelled: mandatory email verification (ADR-008).
 
 ## 2. Workspaces
 - Create, rename, and manage workspaces

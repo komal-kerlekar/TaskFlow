@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { GoogleSignInButton } from '../components/auth/GoogleSignInButton.tsx'
 import { Button, Card, Input } from '../components/ui/index.ts'
 import { register } from '../store/authSlice.ts'
 import { useAppDispatch } from '../store/hooks.ts'
@@ -120,6 +121,8 @@ export function RegisterPage() {
             {isSubmitting ? 'Creating account…' : 'Create account'}
           </Button>
         </form>
+
+        <GoogleSignInButton />
 
         <p className="mt-4 text-center text-sm text-ink-secondary">
           Already have an account?{' '}

@@ -15,7 +15,18 @@ export function RequireAuth() {
   const location = useLocation()
 
   if (user === null) {
-    return <Navigate to="/login" replace state={{ from: location }} />
+    // OAuth outcomes (M4.4) arrive as query parameters on `/`; carry them
+    // to the sign-in page so its message can show there. The attempted
+    // URL still travels in `location.state.from` for the post-sign-in
+    // return — LoginPage consumes that copy when it displays the message,
+    // so a later password sign-in never replays it.
+    return (
+      <Navigate
+        to={{ pathname: '/login', search: location.search }}
+        replace
+        state={{ from: location }}
+      />
+    )
   }
 
   return <Outlet />

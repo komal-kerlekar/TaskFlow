@@ -95,6 +95,8 @@ describe('CORS configuration', () => {
     const headers = (res.headers['access-control-allow-headers'] ?? '').toLowerCase()
     expect(headers).toContain('content-type')
     expect(headers).toContain('x-csrf-token')
+    // M4.4: the Google link start's XHR marker is a frontend request header.
+    expect(headers).toContain('x-requested-with')
   })
 
   it('answers an unapproved-origin preflight without CORS grants', async () => {

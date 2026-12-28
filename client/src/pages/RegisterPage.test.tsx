@@ -154,4 +154,12 @@ describe('RegisterPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy()
   })
+
+  it('offers Google sign-in as a full-page link to the backend start', () => {
+    renderApp(['/register'])
+
+    const googleLink = screen.getByRole('link', { name: 'Continue with Google' })
+    expect(googleLink.getAttribute('href')).toBe('/api/v1/auth/google')
+    expect(googleLink.closest('form')).toBeNull()
+  })
 })

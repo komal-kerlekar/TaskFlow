@@ -195,4 +195,56 @@ describe('LoginPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Create account' })).toBeTruthy()
   })
+
+  it('offers Google sign-in as a full-page link to the backend start', () => {
+    renderApp(['/login'])
+
+    const googleLink = screen.getByRole('link', { name: 'Continue with Google' })
+    expect(googleLink.getAttribute('href')).toBe('/api/v1/auth/google')
+    // It must leave the SPA: it is not a react-router link inside the form.
+    expect(googleLink.closest('form')).toBeNull()
+  })
+
+  it('shows the OAuth failure message carried from / and consumes the parameters', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, TEST_USER))
+    const user = userEvent.setup()
+    // Signed-out visitors land on `/` with the fixed `?auth=` code; the
+    // guard must carry it to this page so the message can show here.
+    renderApp(['/?auth=google-cancelled'])
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('Google sign-in was cancelled.')
+
+    // The message was consumed once: a password sign-in must not replay
+    // it from the preserved deep link.
+    await fillCredentials(user)
+    await submitSignIn(user)
+
+    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('consumes the link success flag silently (no error banner on the sign-in page)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, TEST_USER))
+    const user = userEvent.setup()
+    renderApp(['/?linked=1'])
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    await fillCredentials(user)
+    await submitSignIn(user)
+
+    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy()
+    expect(
+      screen.queryByText('Your Google account has been linked. You can now sign in with Google.'),
+    ).toBeNull()
+  })
+
+  it('ignores an unknown OAuth failure code', () => {
+    renderApp(['/?auth=not-a-real-code'])
+
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
+  })
 })

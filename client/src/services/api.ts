@@ -11,6 +11,9 @@ import type { ValidationErrorDetail } from '../types/auth.ts'
  * - Attach `X-CSRF-Token` from the readable CSRF cookie on unsafe methods
  *   (double-submit pattern, M2.3). The server remains the authority: if the
  *   cookie is missing we still send the request and let the server reject it.
+ * - Merge any caller-supplied `options.headers` (e.g. the XHR marker the
+ *   Google link start reads, M4.4) — after which the Content-Type and CSRF
+ *   headers are (re-)applied, so a caller can never drop them.
  * - Convert non-2xx responses into `ApiError` carrying the server envelope
  *   (`{ error: { message, details? } }`), falling back to a generic message
  *   when the body is not JSON (e.g. a proxy error page).
@@ -47,6 +50,8 @@ export class ApiError extends Error {
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
+  /** Extra headers for this request; the built-ins below stay authoritative on conflict. */
+  headers?: Record<string, string>
 }
 
 /** Reads the CSRF token from the readable `taskflow.csrf` cookie, if present. */
@@ -107,7 +112,9 @@ async function toApiError(response: Response): Promise<ApiError> {
  */
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET'
-  const headers: Record<string, string> = {}
+  // Caller headers first; the built-ins below overwrite on conflict so no
+  // request can mislabel its body or arrive without the CSRF token.
+  const headers: Record<string, string> = { ...options.headers }
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
