@@ -47,7 +47,7 @@ Status code conventions:
 - `404` — resource not found
 - `409` — conflict (for example, duplicate data)
 - `413` — request body too large
-- `429` — rate limit exceeded (too many requests; see §11 and §12)
+- `429` — rate limit exceeded (too many requests; see §11–§13)
 - `500` — unexpected server error (details hidden in production responses)
 - `503` — required dependency unavailable (used by the health endpoint, and by the XHR Google link start when OIDC discovery fails — §12)
 
@@ -158,3 +158,25 @@ Rules:
 - Logging follows §1: the request logger records method, path (never the query string), status and duration, and OAuth failures log only an error's static name, code and message — never tokens, claims, callback parameters, or provider descriptions.
 - The client secret stays in `GOOGLE_CLIENT_SECRET` on the server and never reaches a URL or response; no Google token is stored anywhere — only the `googleId` string reaches the database (`docs/DATABASE.md`).
 - Tests: `server/tests/auth/google.routes.test.ts` (start, callback, link, XHR variant), `auth/oidc.test.ts`, `auth/oauth.transaction.test.ts`, `config/config.google.test.ts` — all offline against an injected-fetch fixture; no test contacts live Google.
+
+## 13. Workspace endpoints (Phase 5, Milestone 5.1)
+
+Five endpoints live under `/api/v1/workspaces` and follow the envelope, status-code, logging, validation and CSRF rules above (§3, §4, §6, §10). Authentication is the same server-side session as §11 — request bodies never carry identity or ownership.
+
+| Method | Path | Success | Failures |
+|---|---|---|---|
+| `POST` | `/api/v1/workspaces` | `201` WorkspaceSummary with `role: "owner"` (the owner membership is created with the workspace) | `400` (with `details`), `401`, `403`, `429` |
+| `GET` | `/api/v1/workspaces` | `200` WorkspaceSummary[] — only the caller's workspaces, oldest first, each with the caller's `role` | `401` |
+| `GET` | `/api/v1/workspaces/:id` | `200` WorkspaceSummary (with the caller's `role`) | `401`, `404` |
+| `PATCH` | `/api/v1/workspaces/:id` | `200` WorkspaceSummary (partial update; `{}` is a valid no-op) | `400` (with `details`), `401`, `403`, `404` |
+| `DELETE` | `/api/v1/workspaces/:id` | `204` (no body; workspace and all its memberships removed) | `401`, `403`, `404` |
+
+A WorkspaceSummary is `{ "_id", "name", "description"?, "role", "createdAt", "updatedAt" }` — `description` is omitted when the workspace has none, and `role` is the requesting user's own role (derived from their membership, never from the request).
+
+Rules:
+- **Authorization** (every `/:id` route): `requireWorkspace(minRole)` runs before the handler — `GET` requires `member`, `PATCH` requires `admin`, `DELETE` requires `owner` (approved M5.1 permission matrix: Owner > Admin > Member).
+- **Status semantics (approved M5.1 decision 3):** checks run in order — `401` (no session, `{ "error": { "message": "Authentication required" } }`), then `404` for a malformed id, an unknown workspace, or a non-member. All three 404s are byte-identical (`{ "error": { "message": "Workspace not found" } }`), so a non-member cannot learn that a workspace exists. `403` is reserved for members below the required role, with one fixed body: `{ "error": { "message": "You don't have permission to do that" } }`.
+- **Validation:** name 2–100 characters without control characters, optional description ≤ 500 characters; failures answer `400` with field-level `details` (§11). Unknown fields — including an injected `ownerId`, `role` or `_id` — are stripped by validation; ownership and role are assigned by the server from the session.
+- **Rate limit:** workspace creation 10 per hour per client IP (`429` with `Retry-After` and the standard body; same in-memory, per-instance counters as §11). List/get/update/delete are not rate-limited in M5.1.
+- **CSRF** per §10: every unsafe request requires `X-CSRF-Token`, and a token-rejected request never reaches the route's rate limit.
+- **Tests:** `server/tests/workspaces/` — model, validation, service and route suites, including cross-workspace 404 equivalence (non-member vs unknown vs malformed), the role-matrix cells for these five endpoints, injection stripping, the creation rate limit, and the delete cascade.

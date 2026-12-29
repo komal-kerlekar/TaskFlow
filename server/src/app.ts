@@ -7,6 +7,7 @@ import { createCsrfProtection } from './middleware/csrf.js'
 import { createSessionMiddleware } from './middleware/session.js'
 import { createAuthRouter } from './modules/auth/auth.routes.js'
 import { createGoogleAuthRouter } from './modules/auth/google.routes.js'
+import { createWorkspaceRouter } from './modules/workspaces/workspace.routes.js'
 
 /**
  * Optional injection points for tests (Milestone 4.2). Production calls
@@ -84,6 +85,12 @@ export function createApp(config: AppConfig, deps: AppDeps = {}) {
   if (config.google !== undefined) {
     app.use('/api/v1/auth', createGoogleAuthRouter(config, { fetchFn: deps.googleFetchFn }))
   }
+
+  // --- Workspace APIs (Phase 5, Milestone 5.1): mounted like the auth
+  // routers, AFTER CSRF (unsafe requests carry a token) and before
+  // health/404. Every /:id route runs behind requireWorkspace(...) so
+  // membership and role are checked before the handler (§13) ---
+  app.use('/api/v1/workspaces', createWorkspaceRouter())
 
   // --- Health endpoint (prefix confirmed per docs/API_STANDARDS.md §1; behavior in §5) ---
   app.get('/api/v1/health', (_req, res) => {

@@ -72,3 +72,34 @@ Created and managed by the `connect-mongo` session store (`server/src/middleware
 - The store reuses the existing Mongoose connection (`mongoose.connection.getClient()`) — it never receives the MongoDB URI and never opens a second connection. Sessions live in whichever database Mongoose is connected to: `taskflow` in development, `taskflow_test` in tests.
 - Because `saveUninitialized` and `resave` are disabled, requests that do not modify the session write nothing to this collection.
 - Test files that create sessions clear the `sessions` collection before and after they run (same safety-guarded helper used for `users`).
+
+## 9. Implemented models: Workspace and WorkspaceMembership (Phase 5, Milestone 5.1)
+
+Implemented in `server/src/modules/workspaces/workspace.model.ts` and `server/src/modules/workspaces/workspace-membership.model.ts`. Ownership is modeled as membership, not as a field on the workspace: a workspace document has no `ownerId`, and every permission decision reads a `WorkspaceMembership` — so role changes never rewrite the workspace itself.
+
+### `workspaces`
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | string | Required; trimmed; 2–100 characters |
+| `description` | string (optional) | Trimmed; at most 500 characters; an empty string means "no description" |
+| `createdAt`, `updatedAt` | dates | Added by Mongoose `timestamps: true` |
+
+### `workspacememberships`
+
+| Field | Type | Notes |
+|---|---|---|
+| `workspaceId` | ObjectId → `Workspace` | Required |
+| `userId` | ObjectId → `User` | Required |
+| `role` | enum `owner` / `admin` / `member` | Required; the approved M5.1 permission matrix (Owner > Admin > Member) |
+| `createdAt`, `updatedAt` | dates | Added by Mongoose `timestamps: true` |
+
+Indexes:
+- `{ workspaceId: 1, userId: 1 }` **unique** — the database-level authority for "one membership per user per workspace" (a race that slips past application code still cannot create a duplicate; duplicates surface as MongoDB error 11000).
+- `{ userId: 1 }` — serves the "list my workspaces" query; the compound index cannot, because `userId` is not its prefix.
+
+Validation layering follows the User model: Zod (`workspace.validation.ts`) validates and normalizes at the service boundary — name and description length, control characters in the name, and stripping of unknown fields (an injected `ownerId`, `role` or `_id` never reaches the database). Mongoose is the database-level backstop for what it declares: required fields, `name` 2–100, `description` ≤ 500, and the `role` enum.
+
+Creation atomicity (approved M5.1 clarification): the owner membership is part of creating a workspace. The MongoDB deployment used by development and tests is a standalone server, which does not support transactions, so `createWorkspace` inserts the workspace first and removes it again if the membership insert fails (best-effort rollback). If that cleanup itself fails, the original error is still reported and the leftover workspace has no members — invisible to every list. A future deployment with transactions can replace this with a single transaction.
+
+Deletion (approved M5.1 decision 7): hard delete, Owner-only, no archive. The workspace document is removed first, then all of its memberships (workspace-first so a partial failure leaves only invisible orphan memberships, never an ownerless workspace). **Phase 6 must extend this cascade to associated project data** when workspace deletion is implemented alongside projects; in M5.1 a workspace contains no project documents.
